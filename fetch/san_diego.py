@@ -28,6 +28,7 @@ from contribution_format import (
     contributor_type_from_code,
     lump_individual_contributions,
     mark_people_filed_as_groups,
+    remove_people_from_group_names,
     mark_candidates_own_money,
     date_from_state_format,
     five_digit_zip,
@@ -317,6 +318,7 @@ def build_contributions(years_of_sheets):
     # Individual donors are summed, never named (the candidate's own gifts separately).
     # People miscoded as groups are caught first, by their employer or occupation.
     contributions = mark_people_filed_as_groups(contributions)
+    contributions = remove_people_from_group_names(contributions)  # "Acme, LLC(Pat Lee)" becomes "Acme, LLC"
     contributions = lump_individual_contributions(mark_candidates_own_money(contributions))
 
     # A stable order (committee, then date) so the files diff cleanly day to day
