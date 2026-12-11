@@ -1,0 +1,78 @@
+# Every morning: fetch new filings, rebuild the dataset and the site's summary,
+# and keep one GitHub issue listing PDF filings that still need entering.
+name: Update data
+on:
+  schedule:
+    - cron: "17 14 * * *"   # 6:17 AM Pacific standard time (7:17 in summer)
+  workflow_dispatch:         # lets the owner run it by hand from the Actions tab
+
+permissions:
+  contents: write   # to commit the refreshed data
+  issues: write     # to keep the "Filings to enter" issue up to date
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      # San Diego: download eFile-SD's yearly exports
+      - name: Fetch San Diego
+        run: python3 fetch/san_diego.py
+
+      # Solana Beach is not fetched here: its exports name donors, so they stay
+      # off GitHub and the owner commits only the summed CSV (ENTERING-FILINGS.md)
+
+      # Del Mar and Encinitas: list new PDF filings (a failure here must not block San Diego)
+      - name: Check for new PDF filings
+        id: pdf_check
+        continue-on-error: true
+        run: python3 fetch/check_new_filings.py
+
+      # Stop before publishing anything that fails the checks
+      - name: Check data files and run tests
+        run: |
+          python3 fetch/check_contribution_files.py
+          python3 tests/run_tests.py
+
+      - name: Build the site summary
+        run: python3 fetch/build_site_data.py
+
+      # Commit only when the data itself changed, not just the "fetched at" time
+      - name: Commit changes
+        run: |
+          if git diff --quiet -- data/contributions/*.csv data/filings-seen.csv; then
+            echo "No data changes today."
+            exit 0
+          fi
+          git config user.name "data-update-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data site-data.json
+          git commit -m "Update campaign finance data"
+          git push
+
+      # One open issue lists every PDF filing nobody has entered yet
+      - name: Update the "Filings to enter" issue
+        if: steps.pdf_check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Filings to enter"
+          issue_number=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ ! -s filings-to-enter.md ]; then
+            if [ -n "$issue_number" ]; then gh issue close "$issue_number" --comment "Everything is entered."; fi
+            exit 0
+          fi
+          if [ -n "$issue_number" ]; then
+            gh issue edit "$issue_number" --body-file filings-to-enter.md
+          else
+            gh issue create --title "$title" --body-file filings-to-enter.md
+          fi
