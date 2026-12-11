@@ -3,6 +3,6 @@
   "source": "https://efile.sandiego.gov/public/search/campaign/bulk-export",
   "years": "2022-2026",
   "fetched_at": "2026-12-11T15:50+00:00",
-  "note": "Electronically filed statements only; paper filings are not included.",
+  "note": "Only statements filed electronically. Paper filings aren't included.",
   "row_count": 7548
 }

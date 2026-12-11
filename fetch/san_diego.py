@@ -344,7 +344,7 @@ def main():
         "source": SOURCE_PAGE,
         "years": f"{FIRST_YEAR}-{this_year}",
         "fetched_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"),
-        "note": "Electronically filed statements only; paper filings are not included.",
+        "note": "Only statements filed electronically. Paper filings aren't included.",
     }
     write_csv(contributions, OUTPUT_CSV)
     all_summary_rows = [row for sheets in years_of_sheets for row in sheets["summary"]]

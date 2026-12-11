@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who Funds SD: money in local San Diego County races</title>
-<meta name="description" content="See who gives money to candidates and ballot measures in Del Mar, Solana Beach, Encinitas, Carlsbad, Oceanside, Escondido and Poway, with the City of San Diego for comparison.">
+<meta name="description" content="Look up who's giving money to candidates and ballot measures in Del Mar, Solana Beach, Encinitas, Carlsbad, Oceanside, Escondido and Poway, plus the City of San Diego for comparison.">
 <style>
   /* ===== Colours: warm white and calm teal; cool dark mode ===== */
   :root {
@@ -161,7 +161,7 @@
 <body>
 <main>
   <h1>Who Funds SD</h1>
-  <p class="lead">Who funds local races. Money given to candidates and ballot measures in North County cities, with the City of San Diego for comparison. All figures come from public campaign filings. <a href="#about">About this site</a></p>
+  <p class="lead">Ever wonder who's paying for local campaigns? This site tracks the money behind candidates and ballot measures in North County cities, plus the City of San Diego for comparison. It all comes straight from public campaign filings. <a href="#about">More about the site</a></p>
 
   <div class="city-picker" id="city-picker" role="group" aria-label="Choose a city"></div>
 
@@ -187,17 +187,17 @@
 
   <section id="about" class="about-site" aria-label="About this site">
     <h2>About this site</h2>
-    <p><strong>Where the numbers come from.</strong> Only public campaign filings (California Form 460, plus late-contribution and independent-expenditure reports). San Diego comes from the City Clerk's electronic filing system and updates automatically each morning. Solana Beach comes from the city's own records export, and Del Mar and Encinitas post scanned PDFs, so those are added by hand, usually after each filing deadline. The newest filings may not be here yet: each city's date above says when its data was last updated, and the original filings are always the final word.</p>
-    <p><strong>Nonpartisan.</strong> This is a personal, non-commercial project. It isn't connected to any candidate, campaign, party, committee or government office, and it takes no position on any race or measure. It only shows what the filings say.</p>
-    <p><strong>Why individual donors aren't named.</strong> Gifts from individual people are added together on purpose, to protect donors' privacy. Street addresses are never shown (cities must also remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named as filed, except that a person's name written beside a business is left out. Every card links to the original filings (for Solana Beach, the city's search page, where you can look up the committee) so you can check any number yourself.</p>
-    <p><strong>Who runs this.</strong> One volunteer, as an unpaid side project in spare time. Found a mistake or a missing filing? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and it will be fixed.</p>
+    <p><strong>Where do the numbers come from?</strong> Public campaign filings and nothing else: mostly California's Form 460, plus late-contribution and independent-expenditure reports. San Diego's numbers come from the City Clerk's e-filing system and update on their own every morning. Solana Beach's come from the city's records export. Del Mar and Encinitas only post scanned PDFs, so those get typed in by hand, usually after each filing deadline. That means the newest filings might not be here yet. The date under the city buttons tells you how current each city is, and if anything here disagrees with the original filing, the filing wins.</p>
+    <p><strong>Is this site on anyone's side?</strong> No. It's a personal, non-commercial project with no ties to any candidate, campaign, party, committee or government office. It doesn't take a position on any race or measure. It just shows what the filings say.</p>
+    <p><strong>Why aren't individual donors named?</strong> Gifts from individual people are added together on purpose, to protect their privacy. Street addresses never show up here either (cities have to remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named the way they filed, except that a person's name written next to a business is left off. Every card links back to the original filings, so you can check any number yourself. For Solana Beach, that link goes to the city's search page, where you can look up the committee.</p>
+    <p><strong>Who's behind this?</strong> Just one volunteer, working on it unpaid in their spare time. Spot a mistake or a missing filing? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and it'll get fixed.</p>
   </section>
 
   <footer>
-    <p>These are public records, shown as each committee filed them. Committees can amend their reports later, so always check the original filing linked on each card. Street addresses are never shown.</p>
-    <p>To respect donors' privacy, gifts from individual people are added together as "Individual contributions" and never named. Businesses, committees, unions and other groups are named as filed, without any person's name written beside a business.</p>
+    <p>Everything here is public record, shown the way each committee filed it. Committees sometimes amend their reports later, so the original filing linked on each card is the final word. Street addresses are never shown.</p>
+    <p>For privacy, gifts from individual people are lumped together as "Individual contributions" and never named. Businesses, committees, unions and other groups are named as filed, minus any person's name written next to a business.</p>
     <p id="source-notes"></p>
-    <p>This site loads nothing from other websites and keeps no record of your visit.</p>
+    <p>This site doesn't load anything from other websites, and it doesn't keep any record of your visit.</p>
   </footer>
 </main>
 
@@ -352,17 +352,17 @@
     const notes = [];
     const inKindTotal = Object.values(committee.in_kind || {}).reduce((sum, amount) => sum + amount, 0);
     if (inKindTotal > 0) {
-      notes.push(`Striped: ${dollars(inKindTotal)} given as goods or services (in-kind), not cash.`);
+      notes.push(`The striped part (${dollars(inKindTotal)}) was given as goods or services (in-kind), not cash.`);
     }
     if (committee.donor_groups.committees > 0) {
-      notes.push("PAC money can come from individuals, businesses, unions or other groups, passed through a committee.");
+      notes.push("PAC money can start out with individuals, businesses, unions or other groups and get passed along through a committee.");
     }
     if (committee.committee_type === "candidate" && !committee.donor_groups.candidate
         && CANDIDATE_MONEY_NOT_SPLIT.includes(committee.city)) {
-      notes.push("Any money from the candidate may be counted under individuals here.");
+      notes.push("If the candidate put in their own money, it may be counted under individuals here.");
     }
     if (DONOR_TYPES_GUESSED.includes(committee.city)) {
-      notes.push("This city's records don't say what kind of donor each is, so it's worked out from names.");
+      notes.push("This city's records don't say what kind of donor each one is, so it's a best guess based on the names.");
     }
     return notes.map(note => make("p", { class: "bar-note", text: note }));
   }
@@ -423,7 +423,7 @@
     const locationsKnown = !peopleLocationsMissing && (committee.origins.unknown || 0) < committee.total;
     if (committee.total > 0 && locationsKnown) card.append(...originBar(committee));
     if (committee.total > 0 && peopleLocationsMissing) {
-      card.append(make("p", { class: "facts", text: "Where donors live isn't shown for this city yet: it wasn't typed in from the filings." }));
+      card.append(make("p", { class: "facts", text: "Donor locations aren't shown for this city yet, because that part wasn't typed in from the filings." }));
     } else if (committee.total > 0 && !locationsKnown) {
       card.append(make("p", { class: "facts", text: "This city's records don't include where donors live." }));
     }
@@ -465,8 +465,8 @@
     outsideSpending.replaceChildren();
     const targets = (siteData.outside_spending || []).filter(target => target.city === chosenCity);
     if (!targets.length) return;
-    outsideSpending.append(make("h2", { text: "Spending by outside groups" }));
-    outsideSpending.append(make("p", { class: "about", text: "Groups can spend on mailers, ads and texts for or against a candidate without giving the candidate money. These come from the groups' own reports (Forms 496 and 497)." }));
+    outsideSpending.append(make("h2", { text: "Money spent by outside groups" }));
+    outsideSpending.append(make("p", { class: "about", text: "Outside groups can pay for mailers, ads and texts for or against a candidate without ever giving the candidate money. These numbers come from the groups' own reports (Forms 496 and 497)." }));
     for (const target of targets) outsideSpending.append(spendingCard(target));
   }
 
@@ -499,15 +499,15 @@
   function linkOnlyNote(city) {
     const note = make("div", { class: "empty-note" });
     note.append(make("p", {}, [
-      `${city}'s campaign filings aren't on this site yet. You can look them up on `,
+      `${city} isn't on this site yet, but you can find its campaign filings on `,
       make("a", { href: LINK_ONLY_CITIES[city], rel: "noopener", text: `${city}'s official filing portal` }),
-      ", where the city posts its campaign statements.",
+      ".",
     ]));
     note.append(make("p", {}, [
-      `Want ${city} added here? `,
+      `Want ${city} added? `,
       "Email ",
       make("a", { href: `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Please add ${city}`)}`, text: CONTACT_EMAIL }),
-      ". If enough people ask, we'll work on it.",
+      ". If enough people ask, it'll move up the list.",
     ]));
     return note;
   }
@@ -535,18 +535,18 @@
 
     // A city with no data yet gets a calm note, not an empty page
     if (!siteData.committees.some(committee => committee.city === chosenCity)) {
-      committeeList.append(make("p", { class: "empty-note", text: `${chosenCity} filings are on paper or PDF, so they are being added by hand. Check back soon.` }));
+      committeeList.append(make("p", { class: "empty-note", text: `${chosenCity}'s filings are on paper or PDF, so they're being typed in by hand. Check back soon.` }));
       return;
     }
     if (!matching.length) {
-      committeeList.append(make("p", { class: "empty-note", text: "No committees match that search." }));
+      committeeList.append(make("p", { class: "empty-note", text: "Nothing matches that search." }));
       return;
     }
 
     for (const committee of matching.slice(0, SHOW_AT_MOST)) committeeList.append(committeeCard(committee));
     if (matching.length > SHOW_AT_MOST) {
       const shownWhich = sortOrder.value === "newest" ? "newest" : "largest";
-      committeeList.append(make("p", { class: "facts", text: `Showing the ${SHOW_AT_MOST} ${shownWhich} of ${matching.length}. Search to find others.` }));
+      committeeList.append(make("p", { class: "facts", text: `Showing the ${SHOW_AT_MOST} ${shownWhich} of ${matching.length}. Use the search box to find the rest.` }));
     }
   }
 
@@ -574,7 +574,7 @@
       drawSourceNotes();
     })
     .catch(() => {
-      committeeList.replaceChildren(make("p", { class: "empty-note", text: "The data could not be loaded. Please try again in a moment." }));
+      committeeList.replaceChildren(make("p", { class: "empty-note", text: "Couldn't load the data. Try refreshing in a minute." }));
     });
 }
 </script>
