@@ -15,7 +15,8 @@ import re
 import sys
 from pathlib import Path
 
-from contribution_format import CANDIDATES_OWN_MONEY, FIELDS, INDIVIDUAL_CONTRIBUTIONS, STREET_NUMBER_PATTERN
+from contribution_format import (CANDIDATES_OWN_MONEY, FIELDS, INDIVIDUAL_CONTRIBUTIONS, STREET_NUMBER_PATTERN,
+                                 group_name_without_person)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONTRIBUTIONS_FOLDER = REPO_ROOT / "data" / "contributions"
@@ -70,6 +71,12 @@ def problems_in_row(row):
     ):
         problems.append("a group row has an employer or occupation, so it is a person: "
                         "change contributor_type to person and sum it into 'Individual contributions'")
+
+    # A business's name can't carry a person's name in brackets, like "Acme, LLC(Pat Lee)"
+    if row["contributor_type"] not in ("person", "candidate") and (
+        group_name_without_person(row["contributor_name"]) != row["contributor_name"]
+    ):
+        problems.append("a group's name ends with a person's name in brackets: remove the bracketed name")
 
     if row["contributor_type"] not in CONTRIBUTOR_TYPES:
         problems.append(f"contributor_type should be one of {', '.join(sorted(CONTRIBUTOR_TYPES))}, "
