@@ -1,0 +1,6 @@
+__pycache__/
+*.xlsx
+filings-to-enter.md
+# Raw Solana Beach exports name every donor; only the summed CSV is committed
+data/solana-beach-exports/
+reports/

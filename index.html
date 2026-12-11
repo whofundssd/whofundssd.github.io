@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Funds SD: money in local San Diego County races</title>
+<meta name="description" content="See who gives money to candidates and ballot measures in Del Mar, Solana Beach, Encinitas, Carlsbad, Oceanside, Escondido and Poway, with the City of San Diego for comparison.">
+<style>
+  /* ===== Colours: warm white and calm teal; cool dark mode ===== */
+  :root {
+    --ground: #fbfaf7;
+    --card: #ffffff;
+    --ink: #1f2a2e;
+    --quiet-ink: #5b6b70;
+    --line: #e3e0d8;
+    --accent: #1f7a72;
+    --accent-soft: #e3f1ef;
+    --origin-city: #1f7a72;
+    --origin-state: #7fb8b1;
+    --origin-out: #d9a441;
+    --origin-unknown: #c9c6bd;
+    --donor-individuals: #3a6ea5;
+    --donor-committees: #c2703d;
+    --donor-businesses: #8566b0;
+    --donor-candidate: #5f8a2e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #1a1b1f;
+      --card: #23252b;
+      --ink: #e8eaed;
+      --quiet-ink: #a3abb3;
+      --line: #34373e;
+      --accent: #7fd1c7;
+      --accent-soft: #24393a;
+      --origin-city: #7fd1c7;
+      --origin-state: #3f8f86;
+      --origin-out: #e0b45c;
+      --origin-unknown: #555962;
+      --donor-individuals: #7fa8d9;
+      --donor-committees: #e0955e;
+      --donor-businesses: #b49ad6;
+      --donor-candidate: #9cc46a;
+    }
+  }
+
+  /* ===== Page layout ===== */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .lead { color: var(--quiet-ink); margin: 0 0 24px; }
+  a { color: var(--accent); }
+
+  /* ===== City picker and filters ===== */
+  .city-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .city-picker button {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 8px 14px; border-radius: 999px; font: inherit; cursor: pointer;
+  }
+  .city-picker button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: var(--ground);
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .filters input, .filters select {
+    font: inherit; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  }
+  .filters input { flex: 1 1 220px; }
+
+  /* ===== Committee cards ===== */
+  .committee {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px; margin-bottom: 12px;
+  }
+  .committee h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .committee .facts { color: var(--quiet-ink); font-size: 0.9rem; margin: 0 0 12px; }
+  .committee .total { font-size: 1.3rem; font-weight: 600; color: var(--ink); }
+  .type-label {
+    display: inline-block; font-size: 0.8rem; padding: 1px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--ink); margin-right: 6px;
+  }
+
+  /* Where the money came from: one bar split into parts */
+  .origin-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+  .origin-bar span { display: block; height: 100%; }
+  .origin-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; color: var(--quiet-ink); margin: 6px 0 8px; }
+  .origin-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .bar-label { font-size: 0.8rem; color: var(--quiet-ink); margin: 0 0 3px; }
+  .bar-note { font-size: 0.8rem; color: var(--quiet-ink); margin: -4px 0 8px; }
+
+  /* Donated goods or services (in-kind): the group's colour, striped with the card colour */
+  .in-kind { background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--card) 3px 5px); }
+
+  /* What a ballot-measure committee is for or against */
+  .measure-note {
+    background: var(--accent-soft); border-radius: 8px; padding: 10px 12px;
+    margin: 0 0 12px; font-size: 0.92rem;
+  }
+  .measure-note p { margin: 0 0 4px; }
+  .measure-note .result { color: var(--quiet-ink); }
+
+  /* A short note that explains part of a committee's total */
+  .committee-note { color: var(--quiet-ink); font-size: 0.9rem; margin: 0 0 8px; }
+
+  /* How current the chosen city's data is, under the city buttons */
+  .city-updated { color: var(--quiet-ink); font-size: 0.88rem; margin: -4px 0 16px; }
+  .filing-links a { margin-right: 10px; white-space: nowrap; }
+
+  /* About this site */
+  .about-site { margin-top: 32px; }
+  .about-site h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .about-site p { margin: 0 0 8px; }
+
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.92rem; }
+  td { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  td.amount { text-align: right; white-space: nowrap; padding-left: 12px; }
+
+  /* Spending by outside groups (independent expenditures) */
+  .outside > h2 { font-size: 1.2rem; margin: 28px 0 4px; }
+  .outside .about { color: var(--quiet-ink); font-size: 0.9rem; margin: 0 0 12px; }
+  .for-against { font-weight: 600; }
+
+  .empty-note { background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 16px; }
+  .empty-note p { margin: 0 0 8px; }
+  .empty-note p:last-child { margin-bottom: 0; }
+  footer { color: var(--quiet-ink); font-size: 0.88rem; margin-top: 32px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Who Funds SD</h1>
+  <p class="lead">Who funds local races. Money given to candidates and ballot measures in North County cities, with the City of San Diego for comparison. All figures come from public campaign filings. <a href="#about">About this site</a></p>
+
+  <div class="city-picker" id="city-picker" role="group" aria-label="Choose a city"></div>
+
+  <p class="city-updated" id="city-updated"></p>
+
+  <div class="filters">
+    <input id="search-box" type="search" placeholder="Search a candidate, measure or committee" aria-label="Search committees">
+    <select id="type-filter" aria-label="Kind of committee">
+      <option value="all">All committees</option>
+      <option value="candidate">Candidates</option>
+      <option value="measure">Ballot measures</option>
+      <option value="other">Other groups and PACs</option>
+    </select>
+    <select id="sort-order" aria-label="Order of committees">
+      <option value="newest">Newest first</option>
+      <option value="largest">Most money raised</option>
+    </select>
+  </div>
+
+  <div id="committee-list" aria-live="polite"></div>
+
+  <section id="outside-spending" class="outside" aria-label="Spending by outside groups"></section>
+
+  <section id="about" class="about-site" aria-label="About this site">
+    <h2>About this site</h2>
+    <p><strong>Where the numbers come from.</strong> Only public campaign filings (California Form 460, plus late-contribution and independent-expenditure reports). San Diego comes from the City Clerk's electronic filing system and updates automatically each morning. Solana Beach comes from the city's own records export, refreshed by hand after each filing deadline. Del Mar and Encinitas post scanned PDFs, so those filings are typed in by hand. Each city's date above says when its data was last updated.</p>
+    <p><strong>Nonpartisan.</strong> This is a personal, non-commercial project. It isn't connected to any candidate, campaign, party, committee or government office, and it takes no position on any race or measure. It only shows what the filings say.</p>
+    <p><strong>Why individual donors aren't named.</strong> Gifts from individual people are added together on purpose, to protect donors' privacy. Street addresses are never shown (cities must also remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named as filed. Every card links to the original filings (for Solana Beach, the city's search page, where you can look up the committee) so you can check any number yourself.</p>
+    <p><strong>Corrections.</strong> Found a mistake? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and I'll fix it.</p>
+  </section>
+
+  <footer>
+    <p>These are public records, shown as each committee filed them. Committees can amend their reports later, so always check the original filing linked on each card. Street addresses are never shown.</p>
+    <p>To respect donors' privacy, gifts from individual people are added together as "Individual contributions" and never named. Businesses, committees, unions and other groups are named as filed.</p>
+    <p id="source-notes"></p>
+    <p>This site loads nothing from other websites and keeps no record of your visit.</p>
+  </footer>
+</main>
+
+<script>
+{
+  // ===== Settings =====
+  const ALL_CITIES = ["Del Mar", "Solana Beach", "Encinitas", "Carlsbad", "Oceanside", "Escondido", "Poway", "San Diego"];
+  // Cities not on this site yet: each links to its official filing portal instead
+  const LINK_ONLY_CITIES = {
+    "Carlsbad": "https://public.netfile.com/pub2/?aid=CAR",
+    "Oceanside": "https://public.netfile.com/pub2/Default.aspx?aid=OCN",
+    "Escondido": "https://public.netfile.com/pub2/?AID=esc",
+    "Poway": "https://public.netfile.com/pub2/?AID=POWAY",
+  };
+  const CONTACT_EMAIL = "northcountymoney@gmail.com"; // the site's own address for requests and corrections
+  const SHOW_AT_MOST = 50; // committees drawn at once, to keep phones fast
+
+  const TYPE_LABELS = {
+    candidate: "Candidate",
+    measure: "Ballot measure",
+    "primarily-formed": "Formed for one race",
+    general: "PAC or group",
+  };
+
+  const ORIGINS = [
+    { key: "this_city", label: "This city", colour: "var(--origin-city)" },
+    { key: "elsewhere_in_ca", label: "Elsewhere in California", colour: "var(--origin-state)" },
+    { key: "out_of_state", label: "Out of state", colour: "var(--origin-out)" },
+    { key: "unknown", label: "Not stated", colour: "var(--origin-unknown)" },
+  ];
+
+  // Who wrote the check (the state's donor codes, grouped in fetch/build_site_data.py)
+  const DONOR_GROUPS = [
+    { key: "individuals", label: "Individuals", colour: "var(--donor-individuals)" },
+    { key: "committees", label: "PACs and committees", colour: "var(--donor-committees)" },
+    { key: "businesses", label: "Businesses, unions and other groups", colour: "var(--donor-businesses)" },
+    { key: "candidate", label: "Candidate's own money", colour: "var(--donor-candidate)" },
+  ];
+  // Cities whose people were summed before the candidate's own money was split out
+  const CANDIDATE_MONEY_NOT_SPLIT = ["Del Mar", "Solana Beach", "Encinitas"];
+  // Hand-entered cities: people were summed per filing without their city, so a location bar would
+  // show only the groups' locations and wrongly suggest most money came from "not stated"
+  const PEOPLE_LOCATIONS_NOT_ENTERED = ["Del Mar", "Encinitas"];
+  // Solana Beach's export has no donor types, so they're worked out from names
+  const DONOR_TYPES_GUESSED = ["Solana Beach"];
+
+  // ===== Page state =====
+  let siteData = { committees: [], sources: [], outside_spending: [] };
+  let chosenCity = "San Diego";
+
+  const cityPicker = document.getElementById("city-picker");
+  const searchBox = document.getElementById("search-box");
+  const typeFilter = document.getElementById("type-filter");
+  const sortOrder = document.getElementById("sort-order");
+  const committeeList = document.getElementById("committee-list");
+  const sourceNotes = document.getElementById("source-notes");
+  const outsideSpending = document.getElementById("outside-spending");
+  const cityUpdated = document.getElementById("city-updated");
+
+  // ===== Small helpers =====
+  const dollars = amount =>
+    amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+  // Build an element safely: text always goes in as text, never as HTML
+  function make(tag, attributes = {}, children = []) {
+    const element = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) {
+      if (name === "text") element.textContent = value;
+      else element.setAttribute(name, value);
+    }
+    for (const child of children) element.append(child);
+    return element;
+  }
+
+  // "2026-10-13" becomes "Oct 2026"
+  const monthAndYear = isoDate =>
+    isoDate ? new Date(`${isoDate}T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "unknown";
+
+  // "2026-12-05" or "2026-12-11T02:22+00:00" becomes "Dec 5, 2026" (the calendar date as written)
+  function fullDate(isoText) {
+    const [year, month, day] = String(isoText).slice(0, 10).split("-").map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  // Which filter group a committee belongs to
+  function typeGroup(committee) {
+    if (committee.committee_type === "candidate") return "candidate";
+    if (committee.committee_type === "measure") return "measure";
+    return "other";
+  }
+
+  // ===== City buttons =====
+  function drawCityPicker() {
+    cityPicker.replaceChildren();
+    for (const city of ALL_CITIES) {
+      const button = make("button", { type: "button", "aria-pressed": String(city === chosenCity), text: city });
+      button.addEventListener("click", () => {
+        chosenCity = city;
+        drawCityPicker();
+        drawCommittees();
+      });
+      cityPicker.append(button);
+    }
+  }
+
+  // ===== One committee card =====
+  function originBar(committee) {
+    const bar = make("div", { class: "origin-bar", role: "img", "aria-label": "Where the money came from" });
+    const legend = make("div", { class: "origin-legend" });
+    for (const origin of ORIGINS) {
+      const amount = committee.origins[origin.key] || 0;
+      if (amount <= 0) continue;
+      const share = Math.round((amount / committee.total) * 100);
+      const part = make("span");
+      part.style.width = `${(amount / committee.total) * 100}%`;
+      part.style.background = origin.colour;
+      bar.append(part);
+      const swatch = make("i");
+      swatch.style.background = origin.colour;
+      legend.append(make("span", {}, [swatch, `${origin.label} ${share}%`]));
+    }
+    return [make("p", { class: "bar-label", text: "Where it came from" }), bar, legend];
+  }
+
+  // Who gave: one bar split by donor group; in-kind parts are striped
+  function donorBar(committee) {
+    const bar = make("div", { class: "origin-bar", role: "img", "aria-label": "Who gave the money" });
+    const legend = make("div", { class: "origin-legend" });
+    for (const group of DONOR_GROUPS) {
+      const amount = committee.donor_groups[group.key] || 0;
+      if (amount <= 0) continue;
+
+      // Cash first, then any donated goods or services, both in the group's colour
+      const inKind = (committee.in_kind || {})[group.key] || 0;
+      for (const [partAmount, extraClass] of [[amount - inKind, ""], [inKind, "in-kind"]]) {
+        if (partAmount <= 0) continue;
+        const part = make("span", extraClass ? { class: extraClass } : {});
+        part.style.width = `${(partAmount / committee.total) * 100}%`;
+        part.style.backgroundColor = group.colour;
+        bar.append(part);
+      }
+
+      const swatch = make("i");
+      swatch.style.background = group.colour;
+      legend.append(make("span", {}, [swatch, `${group.label} ${Math.round((amount / committee.total) * 100)}%`]));
+    }
+    return [make("p", { class: "bar-label", text: "Who gave it" }), bar, legend, ...donorNotes(committee)];
+  }
+
+  // Short notes under the "who gave" bar, only where they apply
+  function donorNotes(committee) {
+    const notes = [];
+    const inKindTotal = Object.values(committee.in_kind || {}).reduce((sum, amount) => sum + amount, 0);
+    if (inKindTotal > 0) {
+      notes.push(`Striped: ${dollars(inKindTotal)} given as goods or services (in-kind), not cash.`);
+    }
+    if (committee.donor_groups.committees > 0) {
+      notes.push("PAC money can come from individuals, businesses, unions or other groups, passed through a committee.");
+    }
+    if (committee.committee_type === "candidate" && !committee.donor_groups.candidate
+        && CANDIDATE_MONEY_NOT_SPLIT.includes(committee.city)) {
+      notes.push("Any money from the candidate may be counted under individuals here.");
+    }
+    if (DONOR_TYPES_GUESSED.includes(committee.city)) {
+      notes.push("This city's records don't say what kind of donor each is, so it's worked out from names.");
+    }
+    return notes.map(note => make("p", { class: "bar-note", text: note }));
+  }
+
+  function amountTable(entries) {
+    const rows = entries.map(entry =>
+      make("tr", {}, [make("td", { text: entry.name }), make("td", { class: "amount", text: dollars(entry.amount) })])
+    );
+    return make("table", {}, [make("tbody", {}, rows)]);
+  }
+
+  // "Opposes Measure D (Nov 2022)" plus the official title, a plain summary and a source link
+  function measureNote(measure) {
+    const verb = measure.position === "opposes" ? "Opposes" : "Supports";
+    const note = make("div", { class: "measure-note" });
+    note.append(make("p", {}, [
+      make("strong", { text: `${verb} Measure ${measure.letter}` }),
+      ` (${monthAndYear(measure.election_date)}): ${measure.summary}`,
+    ]));
+    note.append(make("p", { class: "result" }, [
+      `${measure.result}. `,
+      make("a", { href: measure.source_url, rel: "noopener", text: "Official measure details" }),
+    ]));
+    return note;
+  }
+
+  // Links to the original filings, so any number can be checked at the source.
+  // Hand-entered cities list every filing; the others link to the city's page for this committee.
+  function filingLinks(committee) {
+    const urls = committee.filing_urls && committee.filing_urls.length ? committee.filing_urls : [committee.filing_url];
+    if (urls.length === 1) {
+      return make("p", {}, [make("a", { href: urls[0], rel: "noopener", text: "See the original filings" })]);
+    }
+    const line = make("p", { class: "filing-links" }, ["Original filings: "]);
+    urls.forEach((url, index) => line.append(make("a", { href: url, rel: "noopener", text: `filing ${index + 1}` })));
+    return line;
+  }
+
+  function committeeCard(committee) {
+    const card = make("article", { class: "committee" });
+    card.append(make("h2", { text: committee.committee_name }));
+
+    // Ballot-measure committees: say what the measure was
+    for (const measure of committee.measures || []) card.append(measureNote(measure));
+
+    // Headline facts: type, total, dates (no count: individual gifts are summed, so rows aren't gifts)
+    const facts = make("p", { class: "facts" });
+    facts.append(make("span", { class: "type-label", text: TYPE_LABELS[committee.committee_type] || "Committee" }));
+    facts.append(make("span", { class: "total", text: dollars(committee.total) }));
+    facts.append(` raised, ${monthAndYear(committee.first_date)} to ${monthAndYear(committee.last_date)}`);
+    card.append(facts);
+
+    // Notes that explain part of the total (donated services, unclear entries)
+    for (const note of committee.notes || []) card.append(make("p", { class: "committee-note", text: note }));
+
+    // Where the money came from (left out where donors' locations aren't in the data)
+    const peopleLocationsMissing = PEOPLE_LOCATIONS_NOT_ENTERED.includes(committee.city);
+    const locationsKnown = !peopleLocationsMissing && (committee.origins.unknown || 0) < committee.total;
+    if (committee.total > 0 && locationsKnown) card.append(...originBar(committee));
+    if (committee.total > 0 && peopleLocationsMissing) {
+      card.append(make("p", { class: "facts", text: "Where donors live isn't shown for this city yet: it wasn't typed in from the filings." }));
+    } else if (committee.total > 0 && !locationsKnown) {
+      card.append(make("p", { class: "facts", text: "This city's records don't include where donors live." }));
+    }
+
+    // Who gave it: individuals, PACs and committees, businesses and other groups, the candidate
+    if (committee.total > 0 && committee.donor_groups) card.append(...donorBar(committee));
+
+    // Folded-away detail: top donors (people are summed as "Individual contributions", never named)
+    if (committee.top_donors.length) {
+      card.append(make("details", {}, [make("summary", { text: "Top donors" }), amountTable(committee.top_donors)]));
+    }
+
+    card.append(filingLinks(committee));
+    return card;
+  }
+
+  // ===== Spending by outside groups (Forms 496 and 497) =====
+  const ACTION_WORDS = { supports: "Supported by", opposes: "Opposed by", "gave-to": "Gift from" };
+
+  // One race target: who spent for or against, and how much
+  function spendingCard(target) {
+    const card = make("article", { class: "committee" });
+    card.append(make("h2", { text: target.target }));
+    card.append(make("p", { class: "facts", text: `${target.office}. ${dollars(target.total)} in total.` }));
+    const rows = target.entries.map(entry => make("tr", {}, [
+      make("td", {}, [
+        make("span", { class: "for-against", text: `${ACTION_WORDS[entry.action]} ` }),
+        entry.spender,
+        ` (${monthAndYear(entry.first_date)}) `,
+        make("a", { href: entry.filing_url, rel: "noopener", text: "filing" }),
+      ]),
+      make("td", { class: "amount", text: dollars(entry.amount) }),
+    ]));
+    card.append(make("table", {}, [make("tbody", {}, rows)]));
+    return card;
+  }
+
+  function drawOutsideSpending() {
+    outsideSpending.replaceChildren();
+    const targets = (siteData.outside_spending || []).filter(target => target.city === chosenCity);
+    if (!targets.length) return;
+    outsideSpending.append(make("h2", { text: "Spending by outside groups" }));
+    outsideSpending.append(make("p", { class: "about", text: "Groups can spend on mailers, ads and texts for or against a candidate without giving the candidate money. These come from the groups' own reports (Forms 496 and 497)." }));
+    for (const target of targets) outsideSpending.append(spendingCard(target));
+  }
+
+  // A committee's name plus its measures ("measure d", summary), so searching "Measure D" finds both sides
+  function searchableText(committee) {
+    const measureWords = (committee.measures || []).map(m => `measure ${m.letter} ${m.summary}`);
+    return [committee.committee_name, ...measureWords].join(" ").toLowerCase();
+  }
+
+  // Newest first: by the latest contribution's date (undated last), then by money raised.
+  // Largest first: by money raised alone.
+  function compareCommittees(first, second) {
+    if (sortOrder.value === "newest" && first.last_date !== second.last_date) {
+      return (second.last_date || "").localeCompare(first.last_date || "");
+    }
+    return second.total - first.total;
+  }
+
+  // ===== "Last updated" line under the city buttons =====
+  function drawCityUpdated() {
+    cityUpdated.replaceChildren();
+    if (LINK_ONLY_CITIES[chosenCity]) return;
+    const source = siteData.sources.find(entry => entry.city === chosenCity);
+    if (!source) return;
+    cityUpdated.append(`${chosenCity} data last updated ${fullDate(source.fetched_at)}. ${source.note}`);
+  }
+
+  // ===== A city we only link to =====
+  function linkOnlyNote(city) {
+    const note = make("div", { class: "empty-note" });
+    note.append(make("p", {}, [
+      `${city}'s campaign filings aren't on this site yet. You can look them up on `,
+      make("a", { href: LINK_ONLY_CITIES[city], rel: "noopener", text: `${city}'s official filing portal` }),
+      ", where the city posts its campaign statements.",
+    ]));
+    note.append(make("p", {}, [
+      `Want ${city} added here? `,
+      "Email ",
+      make("a", { href: `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Please add ${city}`)}`, text: CONTACT_EMAIL }),
+      ". If enough people ask, we'll work on it.",
+    ]));
+    return note;
+  }
+
+  // ===== The list for the chosen city =====
+  function drawCommittees() {
+    const searchWords = searchBox.value.trim().toLowerCase();
+    const chosenType = typeFilter.value;
+    drawOutsideSpending();
+    drawCityUpdated();
+
+    const matching = siteData.committees.filter(committee =>
+      committee.city === chosenCity &&
+      (chosenType === "all" || typeGroup(committee) === chosenType) &&
+      searchableText(committee).includes(searchWords)
+    ).sort(compareCommittees);
+
+    committeeList.replaceChildren();
+
+    // A city not on this site yet: point to its official filings and invite requests
+    if (LINK_ONLY_CITIES[chosenCity]) {
+      committeeList.append(linkOnlyNote(chosenCity));
+      return;
+    }
+
+    // A city with no data yet gets a calm note, not an empty page
+    if (!siteData.committees.some(committee => committee.city === chosenCity)) {
+      committeeList.append(make("p", { class: "empty-note", text: `${chosenCity} filings are on paper or PDF, so they are being added by hand. Check back soon.` }));
+      return;
+    }
+    if (!matching.length) {
+      committeeList.append(make("p", { class: "empty-note", text: "No committees match that search." }));
+      return;
+    }
+
+    for (const committee of matching.slice(0, SHOW_AT_MOST)) committeeList.append(committeeCard(committee));
+    if (matching.length > SHOW_AT_MOST) {
+      const shownWhich = sortOrder.value === "newest" ? "newest" : "largest";
+      committeeList.append(make("p", { class: "facts", text: `Showing the ${SHOW_AT_MOST} ${shownWhich} of ${matching.length}. Search to find others.` }));
+    }
+  }
+
+  // ===== Footer: where each city's data came from =====
+  function drawSourceNotes() {
+    sourceNotes.replaceChildren("Sources: ");
+    siteData.sources.forEach((source, index) => {
+      if (index > 0) sourceNotes.append("; ");
+      sourceNotes.append(make("a", { href: source.source, rel: "noopener", text: source.city }));
+      sourceNotes.append(`, ${source.years}, updated ${String(source.fetched_at).slice(0, 10)}`);
+    });
+  }
+
+  // ===== Start-up =====
+  searchBox.addEventListener("input", drawCommittees);
+  typeFilter.addEventListener("change", drawCommittees);
+  sortOrder.addEventListener("change", drawCommittees);
+  drawCityPicker();
+
+  fetch("site-data.json")
+    .then(response => response.json())
+    .then(data => {
+      siteData = data;
+      drawCommittees();
+      drawSourceNotes();
+    })
+    .catch(() => {
+      committeeList.replaceChildren(make("p", { class: "empty-note", text: "The data could not be loaded. Please try again in a moment." }));
+    });
+}
+</script>
+</body>
+</html>
