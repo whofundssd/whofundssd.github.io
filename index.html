@@ -163,10 +163,10 @@
 
   <section id="about" class="about-site" aria-label="About this site">
     <h2>About this site</h2>
-    <p><strong>Where the numbers come from.</strong> Only public campaign filings (California Form 460, plus late-contribution and independent-expenditure reports). San Diego comes from the City Clerk's electronic filing system and updates automatically each morning. Solana Beach comes from the city's own records export, refreshed by hand after each filing deadline. Del Mar and Encinitas post scanned PDFs, so those filings are typed in by hand. Each city's date above says when its data was last updated.</p>
+    <p><strong>Where the numbers come from.</strong> Only public campaign filings (California Form 460, plus late-contribution and independent-expenditure reports). San Diego comes from the City Clerk's electronic filing system and updates automatically each morning. Solana Beach comes from the city's own records export, and Del Mar and Encinitas post scanned PDFs, so those are added by hand, usually after each filing deadline. The newest filings may not be here yet: each city's date above says when its data was last updated, and the original filings are always the final word.</p>
     <p><strong>Nonpartisan.</strong> This is a personal, non-commercial project. It isn't connected to any candidate, campaign, party, committee or government office, and it takes no position on any race or measure. It only shows what the filings say.</p>
     <p><strong>Why individual donors aren't named.</strong> Gifts from individual people are added together on purpose, to protect donors' privacy. Street addresses are never shown (cities must also remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named as filed, except that a person's name written beside a business is left out. Every card links to the original filings (for Solana Beach, the city's search page, where you can look up the committee) so you can check any number yourself.</p>
-    <p><strong>Corrections.</strong> Found a mistake? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and I'll fix it.</p>
+    <p><strong>Who runs this.</strong> One volunteer, as an unpaid side project in spare time. Found a mistake or a missing filing? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and it will be fixed.</p>
   </section>
 
   <footer>
@@ -467,7 +467,8 @@
     if (LINK_ONLY_CITIES[chosenCity]) return;
     const source = siteData.sources.find(entry => entry.city === chosenCity);
     if (!source) return;
-    cityUpdated.append(`${chosenCity} data last updated ${fullDate(source.fetched_at)}. ${source.note}`);
+    // The date in bold, so readers see at a glance how current this city is
+    cityUpdated.append(make("strong", { text: `${chosenCity} data last updated ${fullDate(source.fetched_at)}.` }), ` ${source.note}`);
   }
 
   // ===== A city we only link to =====
