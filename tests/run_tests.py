@@ -339,6 +339,22 @@ contribution_format.mark_people_filed_as_groups(miscoded)
 check("a 'group' with an occupation is re-typed as a person, a business is not",
       [row["contributor_type"] for row in miscoded], ["person", "other"])
 
+# ===== A person's name in brackets after a business =====
+check("a person in brackets is dropped", contribution_format.group_name_without_person("Midway Rising, LLC(Brad Termini)"),
+      "Midway Rising, LLC")
+check("an all-caps person with a suffix is dropped",
+      contribution_format.group_name_without_person("Hotel Co (Robert J. Lowe, Jr.)"), "Hotel Co")
+for kept_name in ["Building Industry Association PAC (BIA PAC)", "California Community Foundation (CCF)",
+                  "Juniper Group, Inc. (Juniper Strategic Advisory)", "Encore Capital Group PAC (Federal committee)",
+                  "Police Officers Association Inc. (unitemized contributions to the PAC)", "Acme Paving"]:
+    check(f"a group's own brackets are kept: {kept_name}", contribution_format.group_name_without_person(kept_name),
+          kept_name)
+named_rows = [shared_row(contributor_name="Acme, LLC(Pat Lee)"),
+              shared_row(contributor_type="person", contributor_name="Individual contributions")]
+contribution_format.remove_people_from_group_names(named_rows)
+check("only group names are changed", [row["contributor_name"] for row in named_rows],
+      ["Acme, LLC", "Individual contributions"])
+
 # ===== Contribution file checker =====
 
 import check_contribution_files  # noqa: E402
@@ -364,6 +380,8 @@ retiree_as_group = dict(good_row, contributor_type="other", contributor_name="Jo
                         contributor_occupation="Retired")
 check("a group row with an occupation is rejected",
       len(check_contribution_files.problems_in_row(retiree_as_group)), 1)
+check("a group name with a person in brackets is rejected",
+      len(check_contribution_files.problems_in_row(dict(good_row, contributor_name="Acme, LLC(Pat Lee)"))), 1)
 check("an unknown donor type is rejected",
       len(check_contribution_files.problems_in_row(dict(good_row, contributor_type="business"))), 1)
 

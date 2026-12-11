@@ -176,6 +176,50 @@ def mark_candidates_own_money(contributions):
     return contributions
 
 
+# Words that show a bracketed part names a group or an account, not a person
+NOT_A_PERSON_WORDS = {
+    "pac", "llc", "inc", "account", "advisory", "committee", "contributions", "unitemized",
+    "member", "members", "federal", "fed", "id", "aka", "group", "association", "union",
+    "fund", "party", "company", "corp", "strategies", "council", "issues", "general", "pic",
+}
+# A trailing "(Pat Lee)" or "(PAT J. LEE, JR.)" after a business's name
+TRAILING_BRACKETS = re.compile(r"\s*\(([^()]*)\)\s*$")
+PERSON_NAME_WORD = re.compile(r"^[A-Z][A-Za-z'\-]*\.?,?$")
+
+
+def looks_like_person_name(text):
+    """True for "Brad Termini", "SARAH KRUER JAGER" or "Robert J. Lowe, Jr.", not "BIA PAC"."""
+    words = text.split()
+    if not 2 <= len(words) <= 5:
+        return False
+    if any(word.strip(".,").lower() in NOT_A_PERSON_WORDS for word in words):
+        return False
+    return all(PERSON_NAME_WORD.match(word) for word in words)
+
+
+def group_name_without_person(name):
+    """Drop a person's name that a filing put in brackets after a business.
+
+    San Diego filers often write a business as "Midway Rising, LLC(Brad
+    Termini)", naming the person behind it. The business stays named; the
+    person is left out, like every other individual. Brackets that name a
+    group or account ("(BIA PAC)", "(unitemized contributions to the PAC)")
+    are kept.
+    """
+    match = TRAILING_BRACKETS.search(name)
+    if not match or not looks_like_person_name(match.group(1)):
+        return name
+    return name[:match.start()].strip()
+
+
+def remove_people_from_group_names(contributions):
+    """Apply group_name_without_person() to every group's name."""
+    for row in contributions:
+        if row["contributor_type"] not in SUMMED_TYPES:
+            row["contributor_name"] = group_name_without_person(row["contributor_name"])
+    return contributions
+
+
 def mark_people_filed_as_groups(contributions):
     """Re-type a "group" row as a person when it lists an employer or occupation.
 
