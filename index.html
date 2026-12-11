@@ -57,6 +57,30 @@
   .lead { color: var(--quiet-ink); margin: 0 0 24px; }
   a { color: var(--accent); }
 
+  /* ===== Wide screens: wider page, committee cards side by side (phones keep one column) ===== */
+  @media (min-width: 900px) {
+    main { max-width: 1120px; padding: 32px 32px 64px; }
+    h1 { font-size: 2rem; }
+    .lead { max-width: 760px; font-size: 1.05rem; }
+
+    /* Two columns of cards; short cards don't stretch to match a tall neighbour */
+    #committee-list, .outside {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px; align-items: start;
+    }
+    .committee { margin-bottom: 0; }
+
+    /* Headings, notes and the "nothing here" message span the full row */
+    #committee-list > .empty-note, .outside > h2, .outside > .about { grid-column: 1 / -1; }
+
+    /* Keep the long reading text at a comfortable line length */
+    .about-site, footer { max-width: 760px; }
+  }
+  @media (min-width: 1500px) {
+    main { max-width: 1400px; }
+    #committee-list, .outside { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
   /* ===== City picker and filters ===== */
   .city-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
   .city-picker button {
