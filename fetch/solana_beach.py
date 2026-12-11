@@ -272,7 +272,7 @@ def main():
         "source": SOURCE_PAGE,
         "years": "2022-" + str(datetime.date.today().year),
         "fetched_at": export_files[0].name[:10],
-        "note": "From the city's Excel export, which is saved by hand and refreshed after filing deadlines. The export leaves out donor city, ZIP, employer and occupation.",
+        "note": "From the city's Excel export, which I save by hand and refresh after filing deadlines. The export leaves out donor city, ZIP, employer and occupation.",
         "row_count": len(contributions),  # individual gifts are summed, so rows are not gifts
     }, OUTPUT_ABOUT)
     print(f"Wrote {len(contributions)} Solana Beach contributions from {len(export_files)} export(s)")
