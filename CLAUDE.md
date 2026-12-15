@@ -31,6 +31,21 @@ reference. Personal, non-commercial side project.
 - `data/committee-notes.csv` adds a short note under a committee's total on
   the site, for something a reader could misread (donated services, a gift
   the filing marks unclearly). Write notes only from the filing itself.
+- `fetch/check_filing_totals.py` checks that hand-typed rows add up to each
+  filing's printed Schedule A total in `data/filing-totals.csv` (add a line
+  there for every filing you type in).
+- `fetch/totals_report.py` (double-click `check-totals.bat` on Windows) writes
+  `reports/totals-report.html` comparing site, data and printed totals per
+  committee; San Diego compares against the Form 460 totals `san_diego.py`
+  saves in `data/reported-totals/`. Exit code 1 means something needs fixing.
+- `fetch/outside_spending.py` checks `data/independent-expenditures.csv`:
+  Form 496 and 497 "contributions made" (money going out), kept apart from the
+  contribution files and shown as "Spending by outside groups".
+- `.github/workflows/update-data.yml` runs every morning: fetches San Diego,
+  lists new PDF filings, runs the checks and tests, rebuilds `site-data.json`,
+  commits straight to `main` and keeps a "Filings to enter" issue. Because of
+  these daily commits, a branch that touches `site-data.json` will conflict:
+  merge `main` and rerun `fetch/build_site_data.py`.
 - Run tests with `python3 tests/run_tests.py` (no installs). Keep conversion
   logic in plain functions that take lists of dictionaries so tests need no
   network or Excel files. Add a test for every rule change or bug fix.
@@ -55,5 +70,8 @@ reference. Personal, non-commercial side project.
 - **Readable code (the owner's standing preference):** intuitive names, a
   comment on each logical block, early returns instead of nesting, no
   frameworks or build steps.
-- **Reviews:** send changes as pull requests, one topic each, so the owner
-  can review them one at a time.
+- **Publishing changes:** one topic per change. The owner keeps this repo
+  anonymous: once tests pass, changes go straight to `main` as commits
+  authored by `Claude <noreply@anthropic.com>`, not as pull requests. Never
+  put the owner's name or personal email in commits, files or the site; the
+  public contact is northcountymoney@gmail.com.
