@@ -2,8 +2,9 @@
 
 Form 496 (independent expenditures) and Form 497 "contributions made" report
 money going OUT, so they don't fit the contributions files, which hold money
-coming IN. They live in data/independent-expenditures.csv, one row per
-payment, and appear on the website as "Spending by outside groups".
+coming IN. They live in data/independent-expenditures.csv (typed in by hand)
+and data/independent-expenditures-san-diego.csv (written every day by
+fetch/san_diego.py), one row per payment, and appear on the website as "Spending by outside groups".
 
 Run it with:  python3 fetch/outside_spending.py   (checks the file)
 """
@@ -16,6 +17,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SPENDING_FILE = REPO_ROOT / "data" / "independent-expenditures.csv"
+SAN_DIEGO_SPENDING_FILE = REPO_ROOT / "data" / "independent-expenditures-san-diego.csv"
+ALL_SPENDING_FILES = (SPENDING_FILE, SAN_DIEGO_SPENDING_FILE)
 
 FIELDS = [
     "city", "spender_name", "source_form", "filing_id", "date", "amount",
@@ -34,6 +37,11 @@ def read_rows(csv_path=SPENDING_FILE):
         if reader.fieldnames != FIELDS:
             raise ValueError(f"the header must be exactly: {','.join(FIELDS)}")
         return list(reader)
+
+
+def read_all_rows():
+    """The rows of every spending file, for the website."""
+    return [row for csv_path in ALL_SPENDING_FILES for row in read_rows(csv_path)]
 
 
 # ===== Checking =====
@@ -89,17 +97,15 @@ def all_problems(rows):
 # ===== Summarizing for the website =====
 
 def summarize_for_site(rows):
-    """One entry per race target, listing who spent how much for or against.
+    """One entry per candidate (or measure) and race, listing who spent how much for or against.
 
     Payments by the same spender, with the same action, on the same target are
     added together, so a candidate's card reads "Group X opposed: $12,376".
     """
     entries_by_target = defaultdict(lambda: defaultdict(lambda: {"amount": 0.0, "first_date": "", "last_date": "", "filing_url": ""}))
-    offices = {}
 
     for row in rows:
-        target_key = (row["city"], row["target"])
-        offices[target_key] = row["office"]
+        target_key = (row["city"], row["target"], row["office"])  # someone can run more than once
         entry = entries_by_target[target_key][(row["spender_name"], row["action"])]
         entry["amount"] += float(row["amount"])
         if not entry["first_date"] or row["date"] < entry["first_date"]:
@@ -109,7 +115,7 @@ def summarize_for_site(rows):
         entry["filing_url"] = entry["filing_url"] or row["filing_url"]
 
     targets = []
-    for (city, target), by_spender in entries_by_target.items():
+    for (city, target, office), by_spender in entries_by_target.items():
         entries = [
             {"spender": spender, "action": action, "amount": round(entry["amount"], 2),
              "first_date": entry["first_date"], "last_date": entry["last_date"],
@@ -118,19 +124,24 @@ def summarize_for_site(rows):
         ]
         entries.sort(key=lambda e: (-e["amount"], e["spender"]))
         targets.append({
-            "city": city, "target": target, "office": offices[(city, target)],
-            "total": round(sum(e["amount"] for e in entries), 2), "entries": entries,
+            "city": city, "target": target, "office": office,
+            "total": round(sum(e["amount"] for e in entries), 2),
+            "last_date": max(e["last_date"] for e in entries), "entries": entries,
         })
     return sorted(targets, key=lambda t: (t["city"], -t["total"], t["target"]))
 
 
 def main():
-    problems = all_problems(read_rows())
-    if problems:
-        print(f"{len(problems)} problem(s) found in {SPENDING_FILE.name}:")
-        print("\n".join(problems))
+    found_problems = False
+    for csv_path in ALL_SPENDING_FILES:
+        problems = all_problems(read_rows(csv_path))
+        if problems:
+            found_problems = True
+            print(f"{len(problems)} problem(s) found in {csv_path.name}:")
+            print("\n".join(problems))
+    if found_problems:
         return 1
-    print("The independent-expenditures file looks right.")
+    print("The outside-spending files look right.")
     return 0
 
 

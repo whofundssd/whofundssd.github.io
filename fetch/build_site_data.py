@@ -246,7 +246,7 @@ def main():
             read_csv(COMMITTEE_NOTES_FILE),
         ),
         # Money groups spent on or gave to other races (Forms 496 and 497)
-        "outside_spending": outside_spending.summarize_for_site(outside_spending.read_rows()),
+        "outside_spending": outside_spending.summarize_for_site(outside_spending.read_all_rows()),
     }
     OUTPUT_FILE.write_text(json.dumps(site_data, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"Summarized {len(rows)} contributions into {len(site_data['committees'])} committees")

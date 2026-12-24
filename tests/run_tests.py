@@ -18,6 +18,7 @@ import check_filing_totals  # noqa: E402
 import totals_report  # noqa: E402
 import solana_beach  # noqa: E402
 import outside_spending  # noqa: E402
+import san_diego_outside_spending  # noqa: E402
 
 failures = []
 
@@ -577,7 +578,43 @@ summary = outside_spending.summarize_for_site([
 check("payments by one spender on one target are added together",
       [(e["spender"], e["amount"]) for e in summary[0]["entries"]], [("Other PAC", 500.0), ("Some PAC", 150.0)])
 check("a target's total adds every spender", summary[0]["total"], 650.0)
-check("the real spending file passes its own checks", outside_spending.all_problems(outside_spending.read_rows()), [])
+check("the real spending file passes its own checks", outside_spending.all_problems(outside_spending.read_all_rows()), [])
+
+# The same person in two elections gets two cards
+two_races = outside_spending.summarize_for_site([spend_row(office="Mayor, 2022"), spend_row(office="Mayor, 2026")])
+check("two elections stay separate", len(two_races), 2)
+
+# ===== San Diego outside spending, from Form 496 =====
+
+def spending_row(**changes):
+    row = {"Filer_ID": "1400000", "Filer_NamL": "Builders PAC", "e_filing_id": "10", "orig_e_filing_id": "10", "Tran_ID": "E1",
+           "Amount": "1500.00", "Exp_Date": "20261005", "Expn_Dscr": "Mailer", "Supp_Opp_Cd": "SUPPORT",
+           "Cand_NamF": None, "Cand_NamL": "Pat Lee", "Office_Cd": "CCM", "Dist_No": "2",
+           "Juris_Dscr": "City of San Diego", "Bal_Num": None, "Bal_Name": None, "Bal_Juris": None}
+    row.update(changes)
+    return row
+
+convert_spending = san_diego_outside_spending.convert_outside_spending
+no_one = {"Cand_NamL": None, "Office_Cd": None, "Dist_No": None, "Juris_Dscr": None, "Supp_Opp_Cd": None}
+
+result = convert_spending([spending_row(), spending_row(Cand_NamF="PAT", Cand_NamL="LEE", Dist_No="02", Supp_Opp_Cd="OPPOSE")], [], [])
+check("spellings of one candidate become one target",
+      {(r["target"], r["office"]) for r in result}, {("Pat Lee", "City Council, District 2, 2026")})
+check("support and opposition stay apart", sorted(r["action"] for r in result), ["opposes", "supports"])
+check("spending on another city's race is left out",
+      convert_spending([spending_row(Juris_Dscr="City of Poway")], [], []), [])
+
+schedule_d = spending_row(Expn_Date="20261005", Supp_Opp_Cd="OPPOSE")
+result = convert_spending([spending_row(Cand_NamL="Pat Lee", Amount="9.00"), spending_row(**no_one)], [schedule_d], [])
+check("a 496 naming no one gets its candidate from Schedule D",
+      [(r["target"], r["action"]) for r in result if r["amount"] == "1500.00"], [("Pat Lee", "opposes")])
+check("a 496 naming no one is left out when Schedule D has no match", convert_spending([spending_row(**no_one)], [], []), [])
+
+measure_a = {"city": "San Diego", "letter": "A", "election_date": "2026-06-02", "official_title": "Homes tax"}
+on_measure = {**no_one, "Supp_Opp_Cd": "OPPOSE", "Bal_Num": "A", "Bal_Juris": "San Diego"}
+result = convert_spending([spending_row(**on_measure, Exp_Date="20260501"), spending_row(**on_measure)], [], [measure_a])
+check("a measure gets its title, and spending after its election day isn't matched to it",
+      [(r["target"], r["office"], r["date"]) for r in result], [("Measure A", "Homes tax, 2026", "2026-05-01")])
 
 # ===== Committee notes =====
 

@@ -84,5 +84,10 @@ printed_cumulative, filing_url`.
 - `printed_cumulative` is the "cumulative to date" total the filing prints,
   repeated on each of that filing's rows; `fetch/outside_spending.py` checks
   the rows add up to it. Leave it blank when the filing prints none.
+- San Diego's rows are in `data/independent-expenditures-san-diego.csv`, in the
+  same columns. `fetch/san_diego.py` rewrites that file every day from the
+  City's Form 496 data, so never edit it by hand. Only City races and measures
+  are kept. A 496 that names no one gets its candidate from the matching
+  payment on the group's own Form 460 (Schedule D).
 - The major-donor lists on a 496 are not entered: they are money given to the
   spender, not to the race, and a 460 already reports a committee's own donors.

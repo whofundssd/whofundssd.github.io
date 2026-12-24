@@ -8,7 +8,9 @@ in the state's standard "CAL" layout, refreshed hourly. This script:
      donated goods and services, and Form 497 late reports),
   3. drops 497 rows that were later repeated on a 460 (to avoid counting twice),
   4. writes them in the shared format to data/contributions/san-diego.csv,
-     plus a short san-diego.about.json saying where and when they came from.
+     plus a short san-diego.about.json saying where and when they came from,
+  5. writes groups' own spending on City races (Form 496) to
+     data/independent-expenditures-san-diego.csv.
 
 Run it with:  python3 fetch/san_diego.py
 Needs:        pip install openpyxl   (only for reading the Excel files)
@@ -23,6 +25,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+import outside_spending
+import san_diego_outside_spending
 from contribution_format import (
     city_without_street_address,
     clean_text,
@@ -60,6 +64,7 @@ USER_AGENT = "WhoFundsSD-data/0.1 (non-commercial public-interest project; https
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_CSV = REPO_ROOT / "data" / "contributions" / "san-diego.csv"
+MEASURES_FILE = REPO_ROOT / "data" / "measures.csv"
 OUTPUT_ABOUT = REPO_ROOT / "data" / "contributions" / "san-diego.about.json"
 # Each Form 460's own reported total, so fetch/totals_report.py can check our numbers against it
 OUTPUT_REPORTED_TOTALS = REPO_ROOT / "data" / "reported-totals" / "san-diego.csv"
@@ -70,6 +75,8 @@ REGULAR_CONTRIBUTIONS_SHEET = "F460-A-Contribs"
 IN_KIND_CONTRIBUTIONS_SHEET = "F460-C-Contribs"  # donated goods and services
 LATE_CONTRIBUTIONS_SHEET = "S497"
 REPORT_SUMMARY_SHEET = "F460-Summary"
+OUTSIDE_SPENDING_SHEET = "S496"
+SPENDING_ON_RACES_SHEET = "F460-D-ContribIndepExpn"  # Schedule D repeats 496 payments
 SUMMARY_MONETARY_CONTRIBUTIONS_LINE = "1"  # Form 460 summary page, line 1, column A (this report's period)
 LATE_CONTRIBUTION_RECEIVED = "F497P1"  # P2 rows are contributions *made*, not received
 
@@ -128,6 +135,8 @@ def download_year(year, download_folder):
         "in_kind": read_sheet(workbook, IN_KIND_CONTRIBUTIONS_SHEET),
         "late": read_sheet(workbook, LATE_CONTRIBUTIONS_SHEET),
         "summary": read_sheet(workbook, REPORT_SUMMARY_SHEET),
+        "outside_spending": read_sheet(workbook, OUTSIDE_SPENDING_SHEET),
+        "spending_on_races": read_sheet(workbook, SPENDING_ON_RACES_SHEET),
     }
 
 
@@ -396,6 +405,16 @@ def build_contributions(years_of_sheets):
     return contributions
 
 
+def build_outside_spending(years_of_sheets, measures):
+    """Groups' own spending for or against City candidates and measures, with old copies dropped."""
+    def newest_rows(sheet_name):
+        rows = [row for sheets in years_of_sheets for row in sheets[sheet_name]]
+        return drop_refiled_duplicates(keep_latest_amendments(rows))
+
+    return san_diego_outside_spending.convert_outside_spending(
+        newest_rows("outside_spending"), newest_rows("spending_on_races"), measures)
+
+
 # ===== Running it =====
 
 def main():
@@ -418,6 +437,14 @@ def main():
         "note": "Only statements filed electronically. Paper filings aren't included.",
     }
     write_csv(contributions, OUTPUT_CSV)
+
+    # Groups' own spending on City races
+    with MEASURES_FILE.open(encoding="utf-8") as measures_file:
+        measures = list(csv.DictReader(measures_file))
+    spending = build_outside_spending(years_of_sheets, measures)
+    san_diego_outside_spending.write_spending(spending, outside_spending.SAN_DIEGO_SPENDING_FILE)
+    print(f"Wrote {len(spending)} outside-spending payments to {outside_spending.SAN_DIEGO_SPENDING_FILE.name}")
+
     all_summary_rows = [row for sheets in years_of_sheets for row in sheets["summary"]]
     write_reported_totals(build_reported_totals(all_summary_rows), OUTPUT_REPORTED_TOTALS)
     about["row_count"] = len(contributions)  # individual gifts are summed, so rows are not gifts

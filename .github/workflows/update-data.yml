@@ -41,6 +41,7 @@ jobs:
       - name: Check data files and run tests
         run: |
           python3 fetch/check_contribution_files.py
+          python3 fetch/outside_spending.py
           python3 tests/run_tests.py
 
       - name: Build the site summary
@@ -49,7 +50,7 @@ jobs:
       # Commit only when the data itself changed, not just the "fetched at" time
       - name: Commit changes
         run: |
-          if git diff --quiet -- data/contributions/*.csv data/filings-seen.csv; then
+          if git diff --quiet -- data/contributions/*.csv data/filings-seen.csv data/independent-expenditures-san-diego.csv; then
             echo "No data changes today."
             exit 0
           fi

@@ -150,6 +150,8 @@
   /* Spending by outside groups (independent expenditures) */
   .outside > h2 { font-size: 1.2rem; margin: 28px 0 4px; }
   .outside .about { color: var(--quiet-ink); font-size: 0.9rem; margin: 0 0 12px; }
+  .outside-link { font-size: 0.9rem; margin: 0 0 16px; }
+  .outside-link:empty { display: none; }
   .for-against { font-weight: 600; }
 
   .empty-note { background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 16px; }
@@ -181,14 +183,16 @@
     </select>
   </div>
 
+  <p class="outside-link" id="outside-link"></p>
+
   <div id="committee-list" aria-live="polite"></div>
 
-  <section id="outside-spending" class="outside" aria-label="Spending by outside groups"></section>
+  <section id="outside-spending" tabindex="-1" class="outside" aria-label="Spending by outside groups"></section>
 
   <section id="about" class="about-site" aria-label="About this site">
     <h2>About this site</h2>
     <p><strong>Where do the numbers come from?</strong> Public campaign filings and nothing else: mostly California's Form 460, plus late-contribution and independent-expenditure reports. San Diego's numbers come from the City Clerk's e-filing system and update on their own every morning. Solana Beach's come from the city's records export, which I save by hand. Del Mar and Encinitas only post scanned PDFs, so I type those in myself, usually after each filing deadline. That means the newest filings might not be here yet. The date under the city buttons tells you how current each city is, and if anything here disagrees with the original filing, the filing wins.</p>
-    <p><strong>What's in a total?</strong> Every gift a committee listed one by one, both money and donated goods or services. Loans aren't included, and neither are gifts under $100 that a committee reported only as a lump sum, so its own reported total can be a bit higher. Spending by outside groups, like mailers and ads, is only tracked here for Encinitas so far.</p>
+    <p><strong>What's in a total?</strong> Every gift a committee listed one by one, both money and donated goods or services. Loans aren't included, and neither are gifts under $100 that a committee reported only as a lump sum, so its own reported total can be a bit higher. Spending by outside groups, like mailers and ads, is kept separate and listed below the committees. So far I track it for Encinitas and San Diego.</p>
     <p><strong>Is this site on anyone's side?</strong> No. It's a personal, non-commercial project with no ties to any candidate, campaign, party, committee or government office. It doesn't take a position on any race or measure. It just shows what the filings say.</p>
     <p><strong>Why aren't individual donors named?</strong> I add up gifts from individual people on purpose, to protect their privacy. Street addresses never show up here either (cities have to remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named the way they filed, but I leave off a person's name when it's written next to a business. Every card links back to the original filings, so you can check my numbers yourself. For Solana Beach, that link goes to the city's search page, where you can look up the committee.</p>
     <p><strong>Who's behind this?</strong> Just me, one volunteer, working on it unpaid in my spare time. Spot a mistake or a missing filing? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and I'll fix it.</p>
@@ -256,6 +260,7 @@
   const committeeList = document.getElementById("committee-list");
   const sourceNotes = document.getElementById("source-notes");
   const outsideSpending = document.getElementById("outside-spending");
+  const outsideLink = document.getElementById("outside-link");
   const cityUpdated = document.getElementById("city-updated");
 
   // ===== Small helpers =====
@@ -447,11 +452,20 @@
   // ===== Spending by outside groups (Forms 496 and 497) =====
   const ACTION_WORDS = { supports: "Supported by", opposes: "Opposed by", "gave-to": "Gift from" };
 
+  // "$5,000 for, $2,000 against", so the two sides are never mixed into one number
+  function spendingTotals(target) {
+    const totalFor = action => target.entries.filter(entry => entry.action === action).reduce((sum, entry) => sum + entry.amount, 0);
+    const parts = [["supports", "for"], ["opposes", "against"], ["gave-to", "in gifts"]]
+      .filter(([action]) => totalFor(action) > 0)
+      .map(([action, label]) => `${dollars(totalFor(action))} ${label}`);
+    return parts.join(", ");
+  }
+
   // One race target: who spent for or against, and how much
   function spendingCard(target) {
     const card = make("article", { class: "committee" });
     card.append(make("h2", { text: target.target }));
-    card.append(make("p", { class: "facts", text: `${target.office}. ${dollars(target.total)} in total.` }));
+    card.append(make("p", { class: "facts", text: `${target.office}. ${spendingTotals(target)}.` }));
     const rows = target.entries.map(entry => make("tr", {}, [
       make("td", {}, [
         make("span", { class: "for-against", text: `${ACTION_WORDS[entry.action]} ` }),
@@ -465,12 +479,30 @@
     return card;
   }
 
+  // Newest first or largest first, like the committees
+  function compareSpending(first, second) {
+    if (sortOrder.value === "newest" && first.last_date !== second.last_date) {
+      return second.last_date.localeCompare(first.last_date);
+    }
+    return second.total - first.total;
+  }
+
   function drawOutsideSpending() {
     outsideSpending.replaceChildren();
-    const targets = (siteData.outside_spending || []).filter(target => target.city === chosenCity);
+    outsideLink.replaceChildren();
+
+    // The search box also covers who the money was about, the race and the groups that spent it
+    const searchWords = searchBox.value.trim().toLowerCase();
+    const searchable = target => [target.target, target.office, ...target.entries.map(entry => entry.spender)].join(" ").toLowerCase();
+    const targets = (siteData.outside_spending || [])
+      .filter(target => target.city === chosenCity && searchable(target).includes(searchWords))
+      .sort(compareSpending);
     if (!targets.length) return;
+
+    // This section sits under a long list, so link to it from the top
+    outsideLink.append(make("a", { href: "#outside-spending", text: "Skip to money spent by outside groups" }));
     outsideSpending.append(make("h2", { text: "Money spent by outside groups" }));
-    outsideSpending.append(make("p", { class: "about", text: "Outside groups can pay for mailers, ads and texts for or against a candidate without ever giving the candidate money. These numbers come from the groups' own reports (Forms 496 and 497)." }));
+    outsideSpending.append(make("p", { class: "about", text: "Outside groups can pay for mailers, ads and texts for or against a candidate or measure without ever giving the campaign money. These numbers come from the groups' own reports (Forms 496 and 497)." }));
     for (const target of targets) outsideSpending.append(spendingCard(target));
   }
 
