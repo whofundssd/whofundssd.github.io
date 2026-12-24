@@ -68,7 +68,8 @@ MEASURES_FILE = REPO_ROOT / "data" / "measures.csv"
 OUTPUT_ABOUT = REPO_ROOT / "data" / "contributions" / "san-diego.about.json"
 # Each Form 460's own reported total, so fetch/totals_report.py can check our numbers against it
 OUTPUT_REPORTED_TOTALS = REPO_ROOT / "data" / "reported-totals" / "san-diego.csv"
-REPORTED_TOTALS_FIELDS = ["city", "committee_id", "committee_name", "filing_id", "from_date", "thru_date", "reported_total"]
+REPORTED_TOTALS_FIELDS = ["city", "committee_id", "committee_name", "filing_id", "from_date", "thru_date", "reported_total", "small_gifts",
+                          "repeated_gifts"]
 
 # Sheet names inside each yearly Excel file
 REGULAR_CONTRIBUTIONS_SHEET = "F460-A-Contribs"
@@ -264,16 +265,41 @@ def is_memo_line(row):
 
 # ===== Each filing's own reported total =====
 
-def build_reported_totals(summary_rows):
+def refiled_gifts_by_filing(regular_rows):
+    """Dollars on each Form 460 that aren't counted there because a newer, overlapping filing repeats them."""
+    newest_rows = keep_latest_amendments(regular_rows)
+    counted_rows = {id(row) for row in drop_refiled_duplicates(newest_rows)}
+    refiled = {}
+    for row in newest_rows:
+        if id(row) not in counted_rows:
+            filing_id = str(row.get("e_filing_id") or "")
+            refiled[filing_id] = round(refiled.get(filing_id, 0.0) + float(row.get("Amount") or 0), 2)
+    return refiled
+
+
+def build_reported_totals(summary_rows, regular_rows=()):
     """One line per Form 460: the monetary contributions the filing itself reports for its period.
 
     This is line 1 of the summary page (page 2 of the form). It counts every
     monetary gift, including unitemized ones under $100 that never appear
     as rows, so the itemized rows on the site can be equal to it or lower, never higher.
-    Only the newest version of each filing is kept.
+    Only the newest version of each filing is kept. "small_gifts" is what the
+    filing says it received in gifts under $100 (Schedule A line 2), blank
+    when the City's file doesn't include that line. "repeated_gifts" are ones
+    the site counts on a newer, overlapping filing instead.
     """
+    summary_rows = keep_latest_amendments(summary_rows)
+
+    # Gifts under $100 that each filing reports only as one sum
+    small_gifts_by_filing = {
+        str(row.get("e_filing_id") or ""): float(row.get("Amount_A") or 0)
+        for row in summary_rows
+        if row.get("Form_Type") == "A" and str(row.get("Line_Item")) == "2"
+    }
+
+    refiled_gifts = refiled_gifts_by_filing(regular_rows)
     reported_by_filing = {}
-    for row in keep_latest_amendments(summary_rows):
+    for row in summary_rows:
         if row.get("Form_Type") != "F460" or str(row.get("Line_Item")) != SUMMARY_MONETARY_CONTRIBUTIONS_LINE:
             continue
         filing_id = str(row.get("e_filing_id") or "")
@@ -285,6 +311,8 @@ def build_reported_totals(summary_rows):
             "from_date": date_from_state_format(row.get("From_Date")),
             "thru_date": date_from_state_format(row.get("Thru_Date")),
             "reported_total": float(row.get("Amount_A") or 0),
+            "small_gifts": small_gifts_by_filing.get(filing_id, ""),
+            "repeated_gifts": refiled_gifts.get(filing_id, 0.0),
         }
     return sorted(reported_by_filing.values(), key=lambda line: (line["committee_name"], line["thru_date"], line["filing_id"]))
 
@@ -446,7 +474,8 @@ def main():
     print(f"Wrote {len(spending)} outside-spending payments to {outside_spending.SAN_DIEGO_SPENDING_FILE.name}")
 
     all_summary_rows = [row for sheets in years_of_sheets for row in sheets["summary"]]
-    write_reported_totals(build_reported_totals(all_summary_rows), OUTPUT_REPORTED_TOTALS)
+    all_regular_rows = [row for sheets in years_of_sheets for row in sheets["regular"]]
+    write_reported_totals(build_reported_totals(all_summary_rows, all_regular_rows), OUTPUT_REPORTED_TOTALS)
     about["row_count"] = len(contributions)  # individual gifts are summed, so rows are not gifts
     write_about(about, OUTPUT_ABOUT)
     print(f"Wrote {len(contributions)} contributions to {OUTPUT_CSV.name}")

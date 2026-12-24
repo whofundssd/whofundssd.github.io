@@ -22,7 +22,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CONTRIBUTIONS_FOLDER = REPO_ROOT / "data" / "contributions"
 TOTALS_FILE = REPO_ROOT / "data" / "filing-totals.csv"
 
-TOTALS_FIELDS = ["filing_url", "printed_total", "note"]
+# Every column is explained in data/schema.md
+TOTALS_FIELDS = ["filing_url", "city", "committee_id", "form", "from_date", "thru_date", "filing_total",
+                 "small_gifts", "repeated_gifts", "printed_total", "counted", "note"]
 
 
 def add_up_rows_by_filing(contribution_rows):
@@ -43,6 +45,8 @@ def total_mismatches(contribution_rows, printed_totals):
     problems = []
 
     for printed in printed_totals:
+        if printed.get("counted") == "no":
+            continue  # left out on purpose, such as an original replaced by its amendment
         filing_url = printed["filing_url"]
         printed_total = float(printed["printed_total"])
         entered_total = entered_totals.get(filing_url, 0.0)
@@ -53,6 +57,23 @@ def total_mismatches(contribution_rows, printed_totals):
                 f"{filing_url}: entered rows add up to {entered_total:.2f} "
                 f"but the filing prints {printed_total:.2f}"
             )
+    return problems
+
+
+def filing_total_gaps(printed_totals):
+    """Plain-English lines for every filing whose own total isn't fully explained.
+
+    What the site counts, plus the gifts under $100 it leaves out, plus gifts
+    the filing lists twice, must equal the total the filing prints.
+    """
+    problems = []
+    for printed in printed_totals:
+        if printed["counted"] == "no":
+            continue
+        explained = sum(float(printed[column] or 0) for column in ("printed_total", "small_gifts", "repeated_gifts"))
+        if round(explained * 100) != round(float(printed["filing_total"]) * 100):
+            problems.append(f"{printed['filing_url']}: {explained:.2f} is explained "
+                            f"but the filing's total is {float(printed['filing_total']):.2f}")
     return problems
 
 
@@ -69,7 +90,8 @@ def main():
     for csv_path in sorted(CONTRIBUTIONS_FOLDER.glob("*.csv")):
         contribution_rows += read_csv(csv_path)
 
-    problems = total_mismatches(contribution_rows, read_csv(TOTALS_FILE))
+    printed_totals = read_csv(TOTALS_FILE)
+    problems = total_mismatches(contribution_rows, printed_totals) + filing_total_gaps(printed_totals)
     if problems:
         print(f"{len(problems)} filing(s) do not add up:")
         print("\n".join(problems))

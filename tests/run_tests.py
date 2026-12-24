@@ -427,6 +427,28 @@ check("a wrong total is flagged",
 check("a filing with no typed rows is flagged",
       len(check_filing_totals.total_mismatches(typed_rows, [{"filing_url": "u3", "printed_total": "10"}])), 1)
 
+# Each filing's own total must be fully explained: counted + under $100 + listed twice
+def totals_line(**changes):
+    line = {"filing_url": "u1", "city": "Del Mar", "committee_id": "1", "form": "460", "from_date": "2026-01-01",
+            "thru_date": "2026-06-30", "filing_total": "325.30", "small_gifts": "25.00", "repeated_gifts": "0.00",
+            "printed_total": "300.30", "counted": "yes", "note": ""}
+    line.update(changes)
+    return line
+
+check("a filing explained by its small gifts has no gap", check_filing_totals.filing_total_gaps([totals_line()]), [])
+check("year-to-date used by mistake leaves a gap",
+      len(check_filing_totals.filing_total_gaps([totals_line(filing_total="8325.30")])), 1)
+check("a filing left out on purpose isn't checked against rows",
+      check_filing_totals.total_mismatches([], [totals_line(counted="no")]), [])
+real_totals = check_filing_totals.read_csv(check_filing_totals.TOTALS_FILE)
+check("every real filing's own total is explained", check_filing_totals.filing_total_gaps(real_totals), [])
+check("filing-totals.csv has the documented columns", list(real_totals[0]), check_filing_totals.TOTALS_FIELDS)
+accounted_for = {line["filing_url"] for line in real_totals} | {
+    row["filing_url"] for row in check_filing_totals.read_csv(check_filing_totals.REPO_ROOT / "data" / "independent-expenditures.csv")}
+check("every filing marked entered is in filing-totals.csv or outside spending", [
+    row["url"] for row in check_filing_totals.read_csv(check_filing_totals.REPO_ROOT / "data" / "filings-seen.csv")
+    if row["entered"] == "yes" and row["url"] not in accounted_for], [])
+
 # Every real filing with a printed total must add up
 real_rows = []
 for real_file in sorted(check_contribution_files.CONTRIBUTIONS_FOLDER.glob("*.csv")):
@@ -463,7 +485,16 @@ check("San Diego cannot be checked against a printed total", report_status["4"],
 check("a stale site total is flagged", report_status["5"], "SITE OUT OF DATE")
 check("worst status sorts first", report_results[0]["status"], "MISMATCH")
 check("only a nonzero printed total with no rows is an orphan", [o["filing_url"] for o in report_orphans], ["f7"])
-check("each committee row links to its filing", 'href="f2"' in totals_report.build_report_html(report_results, report_orphans, "now"), True)
+filing_page = totals_report.build_report_html(*totals_report.build_report_rows(
+    [report_row("Del Mar", "1", "u1", "300.30")], {("Del Mar", "1", ""): 300.30},
+    [totals_line(), totals_line(filing_url="u2", from_date="2026-07-01", thru_date="2026-09-19", filing_total="0",
+                                small_gifts="0", printed_total="0"),
+     totals_line(filing_url="u3", counted="no", small_gifts="", note="Replaced by its amendment")]), "now")
+check("each filing links to its source with its dates", '<a href="u1">Jan 1, 2026 to Jun 30, 2026</a>' in filing_page, True)
+check("a filing's total and small gifts are shown", "$325.30" in filing_page and "$25.00" in filing_page, True)
+check("a filing with no gifts is listed", '<a href="u2">Jul 1, 2026 to Sep 19, 2026</a>' in filing_page, True)
+check("a filing left out on purpose says so", "not counted" in filing_page and "Replaced by its amendment" in filing_page, True)
+check("a figure the source doesn't give is never filled in", "not stated" in filing_page, True)
 check("the report page builds", "MISMATCH" in totals_report.build_report_html(report_results, report_orphans, "now"), True)
 
 # ===== San Diego: each Form 460's own reported total =====
@@ -483,6 +514,15 @@ reported_lines = san_diego.build_reported_totals([
     summary_row(Form_Type="F497P1", e_filing_id="300000009", orig_e_filing_id="300000009"),  # not a 460: ignored
 ])
 check("only the newest 460's line 1 is kept", [(l["filing_id"], l["reported_total"]) for l in reported_lines], [("300000002", 9920.0)])
+check("small gifts are blank when the City's file has no such line", reported_lines[0]["small_gifts"], "")
+check("small gifts come from Schedule A line 2", san_diego.build_reported_totals([
+    summary_row(), summary_row(Form_Type="A", Line_Item="2", Amount_A="120.00")])[0]["small_gifts"], 120.0)
+refiled_twice = [regular_row(e_filing_id="1", orig_e_filing_id="1", Tran_ID="T1"), regular_row(e_filing_id="2", orig_e_filing_id="2", Tran_ID="T1")]
+check("gifts repeated on a newer filing are noted on the older one", san_diego.refiled_gifts_by_filing(refiled_twice), {"1": 500.0})
+check("a total that adds up leaves nothing unexplained", totals_report.unexplained_amount(
+    {"is_counted": True, "filing_total": 100.0, "on_site": 60.0, "small_gifts": 30.0, "repeated_gifts": 10.0}), 0.0)
+check("a total that doesn't add up is not hidden", totals_report.unexplained_amount(
+    {"is_counted": True, "filing_total": 85.0, "on_site": 0.0, "small_gifts": None, "repeated_gifts": 0.0}), 85.0)
 check("a reported total has the report period", (reported_lines[0]["from_date"], reported_lines[0]["thru_date"]), ("2026-01-01", "2026-04-18"))
 
 sd_key = ("San Diego", "9", "")

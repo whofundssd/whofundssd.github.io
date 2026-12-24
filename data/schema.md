@@ -70,11 +70,25 @@ donor columns stay blank.
 
 ## Printed totals (`data/filing-totals.csv`)
 
-For each hand-entered filing, add one line with the total of itemized
-(Schedule A) contributions that the filing itself prints:
-`filing_url,printed_total,note`. `python3 fetch/check_filing_totals.py`
-(and the tests) add up the typed rows for that `filing_url` and flag any
-difference. Use `note` to explain a known gap, such as an unreadable row.
+One line for every Del Mar and Encinitas contribution filing, including ones
+with no gifts. Every figure is read from the filing itself; leave a figure
+blank rather than guess it.
+
+- `form`, `from_date`, `thru_date`: `460` and the period on its cover page, or
+  `497` and the date received (in both columns).
+- `filing_total`: what the filing says it received this period: summary page,
+  **Column A**, line 1 (money) plus line 4 (goods and services), without loans.
+  Never Column B, which is the year so far and repeats earlier filings.
+- `small_gifts`: gifts under $100 reported only as one sum (Schedule A line 2).
+  The site leaves these out. Blank for a 497, which has no such line.
+- `repeated_gifts`: gifts the filing lists twice, entered once.
+- `printed_total`: the itemized total the entered rows must add up to.
+- `counted`: `no` for a filing left out on purpose (an original replaced by
+  its amendment, or a late report repeated on a 460); `note` says why.
+
+`python3 fetch/check_filing_totals.py` (and the tests) check that the rows add
+up to `printed_total`, and that `printed_total`, `small_gifts` and
+`repeated_gifts` together equal `filing_total`.
 
 ## Outside spending (`data/independent-expenditures.csv`)
 

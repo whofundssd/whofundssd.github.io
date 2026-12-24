@@ -17,7 +17,8 @@ enter** that lists every new Form 460, 496 or 497.
    unions and other groups `other`. Gifts of goods or services (Schedule C)
    use `source_form` `460-C`.
 4. In `data/filings-seen.csv`, change that filing's `entered` to `yes`.
-5. Add the filing's printed Schedule A total to `data/filing-totals.csv`, then run
+5. Add a line for the filing to `data/filing-totals.csv`, even if it had no gifts (columns in
+   `data/schema.md`; use Column A of its summary page, never Column B), then run
    `python3 fetch/check_filing_totals.py` to confirm your rows add up.
    For a one-page report of every committee's site total next to its printed
    total (e.g. when someone reports an error), run `python3 fetch/totals_report.py --open`
