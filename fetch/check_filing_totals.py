@@ -1,12 +1,16 @@
-"""Check that rows entered from PDFs add up to the total printed on each filing.
+r"""Check that rows entered from PDFs add up to the total printed on each filing.
 
 Every Form 460 prints a total of its itemized (Schedule A) contributions.
-When someone types a filing in, they also add one line to
+AI (Claude) reads the PDFs and enters their rows, and adds one line to
 data/filing-totals.csv with that printed total. This check adds up the
-typed rows for the filing and flags any filing where the two differ, which
-points to a typo, a missed row or an unreadable scan.
+entered rows for each filing and flags any filing where the two differ, which
+points to a wrong amount, a missed row or an unreadable scan.
 
-Run it with:  python3 fetch/check_filing_totals.py
+Run it from the project's main folder.
+  Mac or Linux:          python3 fetch/check_filing_totals.py
+  Windows:               py fetch\check_filing_totals.py
+  Windows PowerShell, if "py" isn't found (change 312 to your Python version):
+      & "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" fetch\check_filing_totals.py
 """
 
 import csv
@@ -22,7 +26,7 @@ TOTALS_FIELDS = ["filing_url", "printed_total", "note"]
 
 
 def add_up_rows_by_filing(contribution_rows):
-    """Total the typed rows for each filing, keyed by filing_url."""
+    """Total the entered rows for each filing, keyed by filing_url."""
     totals = defaultdict(float)
     for row in contribution_rows:
         totals[row["filing_url"]] += float(row["amount"])
@@ -30,23 +34,23 @@ def add_up_rows_by_filing(contribution_rows):
 
 
 def total_mismatches(contribution_rows, printed_totals):
-    """Plain-English lines for every filing whose typed rows differ from its printed total.
+    """Plain-English lines for every filing whose entered rows differ from its printed total.
 
     printed_totals is a list of dictionaries with filing_url and printed_total.
-    A filing with no typed rows at all counts as 0, so a forgotten filing shows up.
+    A filing with no entered rows at all counts as 0, so a forgotten filing shows up.
     """
-    typed_totals = add_up_rows_by_filing(contribution_rows)
+    entered_totals = add_up_rows_by_filing(contribution_rows)
     problems = []
 
     for printed in printed_totals:
         filing_url = printed["filing_url"]
         printed_total = float(printed["printed_total"])
-        typed_total = typed_totals.get(filing_url, 0.0)
+        entered_total = entered_totals.get(filing_url, 0.0)
 
         # Compare in whole cents so float rounding never causes a false alarm
-        if round(typed_total * 100) != round(printed_total * 100):
+        if round(entered_total * 100) != round(printed_total * 100):
             problems.append(
-                f"{filing_url}: typed rows add up to {typed_total:.2f} "
+                f"{filing_url}: entered rows add up to {entered_total:.2f} "
                 f"but the filing prints {printed_total:.2f}"
             )
     return problems
