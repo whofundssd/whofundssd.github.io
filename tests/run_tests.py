@@ -81,7 +81,9 @@ check("people are named first then last",
 check("groups keep their full name",
       contribution_format.person_or_group_name(None, "Builders PAC"), "Builders PAC")
 check("IND means a person", contribution_format.contributor_type_from_code("IND"), "person")
-check("an unknown code is 'other'", contribution_format.contributor_type_from_code("XYZ"), "other")
+for unclear_code in ("XYZ", "", None, " "):
+    check(f"donor code {unclear_code!r} is unclear, not a group that gets named",
+          contribution_format.contributor_type_from_code(unclear_code), "unclear")
 
 # ===== Individual donors are summed, never named =====
 
@@ -143,6 +145,20 @@ lumped = contribution_format.lump_individual_contributions(contribution_format.m
 check("the candidate's own gifts get their own summed row",
       sorted((row["contributor_name"], row["contributor_type"], row["amount"]) for row in lumped),
       [("Candidate's own money", "candidate", 1500.0), ("Individual contributions", "person", 100.0)])
+
+# ===== A donor with no clear type is never named =====
+
+result = san_diego.build_contributions([one_year(
+    regular=[regular_row(Entity_Cd=None), regular_row(Entity_Cd="XYZ", Tran_ID="unclear-2")],
+    in_kind=[regular_row(Entity_Cd="", Tran_ID="unclear-3")],
+)])
+check("donors with a blank or unknown code are summed without a name, on Schedules A and C",
+      sorted((row["contributor_name"], row["contributor_type"], row["source_form"], row["amount"]) for row in result),
+      [("Donor type not clear (name withheld)", "unclear", "460-A", 1000.0),
+       ("Donor type not clear (name withheld)", "unclear", "460-C", 500.0)])
+check("their name, employer and occupation appear nowhere",
+      any(word in str(result) for word in ("Agarwal", "Amit")) or any(
+          row["contributor_employer"] or row["contributor_occupation"] for row in result), False)
 
 # ===== San Diego: a regular contribution is converted fully =====
 
@@ -254,11 +270,14 @@ grouped = build_site_data.summarize_committees([
     shared_row(amount="300", contributor_type="person", source_form="460-C"),
 ])[0]
 check("donor groups follow who wrote the check", grouped["donor_groups"],
-      {"individuals": 400.0, "committees": 60.0, "businesses": 5.0, "candidate": 40.0})
+      {"individuals": 400.0, "committees": 60.0, "businesses": 5.0, "candidate": 40.0, "unclear": 0.0})
 check("donor groups add up to the total", sum(grouped["donor_groups"].values()), grouped["total"])
 check("in-kind gifts are kept apart, by group", grouped["in_kind"], {"individuals": 300.0})
-check("an unknown donor type counts as a business or other group",
-      build_site_data.donor_group(shared_row(contributor_type="")), "businesses")
+check("a missing donor type is its own group, not a business",
+      build_site_data.donor_group(shared_row(contributor_type="")), "unclear")
+check("a donor with a missing type is never shown by name",
+      build_site_data.donor_name(shared_row(contributor_type="", contributor_name="Pat Lee")),
+      "Donor type not clear (name withheld)")
 check("a person row is never shown by name, even if a name slipped in",
       build_site_data.donor_name(shared_row(contributor_name="Jo Park", contributor_type="person")),
       "Individual contributions")
@@ -374,6 +393,10 @@ check("a summed person row with an occupation is rejected",
 summed_people = dict(good_row, contributor_type="person", contributor_name="Individual contributions")
 check("a summed person row passes", check_contribution_files.problems_in_row(summed_people), [])
 candidate_money = dict(good_row, contributor_type="candidate", contributor_name="Candidate's own money")
+unclear_donor = dict(summed_people, contributor_name="Donor type not clear (name withheld)", contributor_type="unclear")
+check("a summed unclear-type row passes", check_contribution_files.problems_in_row(unclear_donor), [])
+check("a named donor of unclear type is rejected",
+      len(check_contribution_files.problems_in_row(dict(unclear_donor, contributor_name="Pat Lee"))), 1)
 check("a candidate's own money row passes", check_contribution_files.problems_in_row(candidate_money), [])
 check("a candidate's own money row can't carry a name",
       len(check_contribution_files.problems_in_row(dict(candidate_money, contributor_name="Pat Lee"))), 1)

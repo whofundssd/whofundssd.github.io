@@ -1,7 +1,7 @@
 """Spot new campaign filings in cities that post them only as PDFs.
 
-Del Mar and Encinitas post scanned PDFs, so their numbers are typed in by a
-person. This script finds every Form 460, 496 and 497 they have posted,
+Del Mar and Encinitas post scanned PDFs, so their numbers are read from
+the page images with AI and entered one filing at a time. This script finds every Form 460, 496 and 497 they have posted,
 remembers them in data/filings-seen.csv, and writes a checklist of the ones
 nobody has entered yet to filings-to-enter.md (the daily GitHub Action turns
 that file into a GitHub issue).

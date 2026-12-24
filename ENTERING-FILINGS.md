@@ -1,7 +1,7 @@
 # Entering a PDF filing
 
-Del Mar and Encinitas post scanned PDFs, so their contributions are typed
-in by hand. The daily update opens a GitHub issue called **Filings to
+Del Mar and Encinitas post scanned PDFs, so their contributions are read
+from the page images with AI (Claude) and entered one filing at a time. The daily update opens a GitHub issue called **Filings to
 enter** that lists every new Form 460, 496 or 497.
 
 1. Open the filing from the issue. Contributions are on **Schedule A**

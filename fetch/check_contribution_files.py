@@ -1,6 +1,6 @@
 """Check every data/contributions/<city>.csv before it goes on the website.
 
-Hand-typed rows are easy to get slightly wrong, so this catches the common
+Rows entered from PDFs are easy to get slightly wrong, so this catches the common
 slips: a missing column, a date in the wrong format, an amount with a "$",
 a ZIP+4, a street address typed into the city column, a person's name, or a
 missing link to the original filing.
@@ -15,7 +15,8 @@ import re
 import sys
 from pathlib import Path
 
-from contribution_format import (CANDIDATES_OWN_MONEY, FIELDS, INDIVIDUAL_CONTRIBUTIONS, STREET_NUMBER_PATTERN,
+from contribution_format import (CANDIDATES_OWN_MONEY, DONOR_TYPE_NOT_CLEAR, FIELDS,
+                                 INDIVIDUAL_CONTRIBUTIONS, STREET_NUMBER_PATTERN, SUMMED_TYPES,
                                  group_name_without_person)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -25,7 +26,7 @@ DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ZIP_PATTERN = re.compile(r"^(\d{5})?$")
 
 # The donor kinds the website knows how to group (see data/schema.md)
-CONTRIBUTOR_TYPES = {"person", "candidate", "committee", "party", "small-contributor-committee", "other"}
+CONTRIBUTOR_TYPES = {"person", "candidate", "committee", "party", "small-contributor-committee", "other", "unclear"}
 
 
 def problems_in_row(row):
@@ -65,15 +66,23 @@ def problems_in_row(row):
         problems.append(f"the candidate's own money uses contributor_name {CANDIDATES_OWN_MONEY!r} "
                         "with blank employer and occupation")
 
+    # A donor of unclear type might be a person, so it is never named either
+    if row["contributor_type"] == "unclear" and (
+        row["contributor_name"] != DONOR_TYPE_NOT_CLEAR
+        or row["contributor_employer"] or row["contributor_occupation"]
+    ):
+        problems.append(f"a donor of unclear type uses contributor_name {DONOR_TYPE_NOT_CLEAR!r} "
+                        "with blank employer and occupation")
+
     # Groups have no employer or occupation: a row with one is a person filed under a group code
-    if row["contributor_type"] not in ("person", "candidate") and (
+    if row["contributor_type"] not in SUMMED_TYPES and (
         row["contributor_employer"] or row["contributor_occupation"]
     ):
         problems.append("a group row has an employer or occupation, so it is a person: "
                         "change contributor_type to person and sum it into 'Individual contributions'")
 
     # A business's name can't carry a person's name in brackets, like "Acme, LLC(Pat Lee)"
-    if row["contributor_type"] not in ("person", "candidate") and (
+    if row["contributor_type"] not in SUMMED_TYPES and (
         group_name_without_person(row["contributor_name"]) != row["contributor_name"]
     ):
         problems.append("a group's name ends with a person's name in brackets: remove the bracketed name")

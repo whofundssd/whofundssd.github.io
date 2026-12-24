@@ -191,15 +191,16 @@
 
   <section id="about" class="about-site" aria-label="About this site">
     <h2>About this site</h2>
-    <p><strong>Where do the numbers come from?</strong> Public campaign filings and nothing else: mostly California's Form 460, plus late-contribution and independent-expenditure reports. San Diego's numbers come from the City Clerk's e-filing system and update on their own every morning. Solana Beach's come from the city's records export, which I save by hand. Del Mar and Encinitas only post scanned PDFs, so I type those in myself, usually after each filing deadline. That means the newest filings might not be here yet. The date under the city buttons tells you how current each city is, and if anything here disagrees with the original filing, the filing wins.</p>
+    <p><strong>Where do the numbers come from?</strong> Public campaign filings and nothing else: mostly California's Form 460, plus late-contribution and independent-expenditure reports. San Diego's numbers come from the City Clerk's e-filing system and update on their own every morning. Solana Beach's come from the city's records export, which I download and convert with a script. Del Mar and Encinitas only post scanned PDFs, so I use AI (Claude) to read them and enter the numbers, usually after each filing deadline. That means the newest filings might not be here yet. The date under the city buttons tells you how current each city is.</p>
+    <p><strong>Could there be mistakes?</strong> Yes. I put this site together from public filings with help from AI, and it may have mistakes. The original filing is the official record, so please check it before relying on a number here.</p>
     <p><strong>What's in a total?</strong> Every gift a committee listed one by one, both money and donated goods or services. Loans aren't included, and neither are gifts under $100 that a committee reported only as a lump sum, so its own reported total can be a bit higher. Spending by outside groups, like mailers and ads, is kept separate and listed below the committees. So far I track it for Encinitas and San Diego.</p>
     <p><strong>Is this site on anyone's side?</strong> No. It's a personal, non-commercial project with no ties to any candidate, campaign, party, committee or government office. It doesn't take a position on any race or measure. It just shows what the filings say.</p>
-    <p><strong>Why aren't individual donors named?</strong> I add up gifts from individual people on purpose, to protect their privacy. Street addresses never show up here either (cities have to remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named the way they filed, but I leave off a person's name when it's written next to a business. Every card links back to the original filings, so you can check my numbers yourself. For Solana Beach, that link goes to the city's search page, where you can look up the committee.</p>
+    <p><strong>Why aren't individual donors named?</strong> I add up gifts from individual people on purpose, to protect their privacy. Street addresses never show up here either (cities have to remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named the way they filed, but I leave off a person's name when it's written next to a business, and I don't name a donor if the filing doesn't make clear what kind of donor it is. Every card links back to the original filings, so you can check my numbers yourself. For Solana Beach, that link goes to the city's search page, where you can look up the committee.</p>
     <p><strong>Who's behind this?</strong> Just me, one volunteer, working on it unpaid in my spare time. Spot a mistake or a missing filing? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and I'll fix it.</p>
   </section>
 
   <footer>
-    <p>Everything here is public record, shown the way each committee filed it. Committees sometimes amend their reports later, so the original filing linked on each card is the final word. Street addresses are never shown.</p>
+    <p>Everything here is public record, shown the way each committee filed it. Committees sometimes amend their reports later, and this site may have mistakes, so treat the original filing as the official record. Street addresses are never shown.</p>
     <p>For privacy, I lump gifts from individual people together as "Individual contributions" and never name them. Businesses, committees, unions and other groups are named as filed, minus any person's name written next to a business.</p>
     <p id="source-notes"></p>
     <p>This site doesn't load anything from other websites, and it doesn't keep any record of your visit.</p>
@@ -240,6 +241,7 @@
     { key: "committees", label: "PACs and committees", colour: "var(--donor-committees)" },
     { key: "businesses", label: "Businesses, unions and other groups", colour: "var(--donor-businesses)" },
     { key: "candidate", label: "Candidate's own money", colour: "var(--donor-candidate)" },
+    { key: "unclear", label: "Donor type not clear", colour: "var(--origin-unknown)" },
   ];
   // Cities whose people were summed before the candidate's own money was split out
   const CANDIDATE_MONEY_NOT_SPLIT = ["Del Mar", "Solana Beach", "Encinitas"];
@@ -432,7 +434,7 @@
     const locationsKnown = !peopleLocationsMissing && (committee.origins.unknown || 0) < committee.total;
     if (committee.total > 0 && locationsKnown) card.append(...originBar(committee));
     if (committee.total > 0 && peopleLocationsMissing) {
-      card.append(make("p", { class: "facts", text: "Donor locations aren't shown for this city yet, because I didn't type that part in from the filings." }));
+      card.append(make("p", { class: "facts", text: "Donor locations aren't shown for this city yet, because that part hasn't been entered from the filings." }));
     } else if (committee.total > 0 && !locationsKnown) {
       card.append(make("p", { class: "facts", text: "This city's records don't include where donors live." }));
     }
@@ -571,7 +573,7 @@
 
     // A city with no data yet gets a calm note, not an empty page
     if (!siteData.committees.some(committee => committee.city === chosenCity)) {
-      committeeList.append(make("p", { class: "empty-note", text: `${chosenCity}'s filings are on paper or PDF, so I'm typing them in by hand. Check back soon.` }));
+      committeeList.append(make("p", { class: "empty-note", text: `${chosenCity}'s filings are on paper or PDF, so they take longer to add. Check back soon.` }));
       return;
     }
     if (!matching.length) {

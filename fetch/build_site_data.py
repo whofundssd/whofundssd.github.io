@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import contribution_format  # noqa: E402
-from contribution_format import INDIVIDUAL_CONTRIBUTIONS  # noqa: E402
+from contribution_format import DONOR_TYPE_NOT_CLEAR, INDIVIDUAL_CONTRIBUTIONS  # noqa: E402
 import outside_spending  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -69,24 +69,27 @@ DONOR_GROUPS = {
     "party": "committees",
     "small-contributor-committee": "committees",
     "other": "businesses",
+    "unclear": "unclear",  # the filing doesn't clearly say what kind of donor it is
 }
 IN_KIND_FORM = "460-C"  # Schedule C: gifts of goods or services rather than cash
 
 
 def donor_group(row):
-    """Sort a contribution into "individuals", "committees", "businesses" or "candidate"."""
-    return DONOR_GROUPS.get(row["contributor_type"], "businesses")
+    """Sort a contribution into "individuals", "committees", "businesses", "candidate" or "unclear"."""
+    return DONOR_GROUPS.get(row["contributor_type"], "unclear")
 
 
 def empty_donor_groups():
     """A {group: dollars} dictionary with every donor group at zero."""
-    return {group: 0.0 for group in ("individuals", "committees", "businesses", "candidate")}
+    return {group: 0.0 for group in ("individuals", "committees", "businesses", "candidate", "unclear")}
 
 
 def donor_name(row):
     """The name shown for a donor; every person is shown only as "Individual contributions"."""
     if row["contributor_type"] == "person":
         return INDIVIDUAL_CONTRIBUTIONS
+    if donor_group(row) == "unclear":
+        return DONOR_TYPE_NOT_CLEAR  # could be a person, so never shown by name
     return row["contributor_name"] or "(name not given)"
 
 

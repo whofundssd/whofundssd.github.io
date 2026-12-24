@@ -1,4 +1,4 @@
-"""Check that hand-typed rows add up to the total printed on each filing.
+"""Check that rows entered from PDFs add up to the total printed on each filing.
 
 Every Form 460 prints a total of its itemized (Schedule A) contributions.
 When someone types a filing in, they also add one line to

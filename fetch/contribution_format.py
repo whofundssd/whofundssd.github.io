@@ -37,6 +37,10 @@ def committee_key(row):
 # A candidate's gifts to their own campaign are summed under this name instead
 CANDIDATES_OWN_MONEY = "Candidate's own money"
 
+# Donors whose filing doesn't clearly say what kind of donor they are could be
+# people, so they are summed under this name and never named either
+DONOR_TYPE_NOT_CLEAR = "Donor type not clear (name withheld)"
+
 # Name endings left out when matching a donor to a committee's name
 NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
 
@@ -49,7 +53,7 @@ FIELDS = [
     "source_form",        # "460-A" (regular report) or "497" (late, 24-hour report)
     "filing_id",          # The filing's ID in the city's system
     "contributor_name",   # The group's name; people are summed as "Individual contributions"
-    "contributor_type",   # person, candidate (their own money), committee, party, small-contributor-committee, other
+    "contributor_type",   # person, candidate (their own money), committee, party, small-contributor-committee, other, unclear
     "contributor_city",
     "contributor_state",
     "contributor_zip",    # First 5 digits only
@@ -78,8 +82,12 @@ COMMITTEE_TYPES = {
 
 
 def contributor_type_from_code(entity_code):
-    """Turn a state entity code like "IND" into a plain word like "person"."""
-    return CONTRIBUTOR_TYPES.get((entity_code or "").strip().upper(), "other")
+    """Turn a state entity code like "IND" into a plain word like "person".
+
+    A blank or unknown code becomes "unclear", never "other": it could be a
+    person, and a donor typed "other" is named on the site.
+    """
+    return CONTRIBUTOR_TYPES.get(str(entity_code or "").strip().upper(), "unclear")
 
 
 def committee_type_from_code(committee_code):
@@ -236,8 +244,12 @@ def mark_people_filed_as_groups(contributions):
     return contributions
 
 
-# People are summed under a name that never identifies anyone
-SUMMED_NAMES = {"person": INDIVIDUAL_CONTRIBUTIONS, "candidate": CANDIDATES_OWN_MONEY}
+# People (and donors who might be people) are summed under a name that never identifies anyone
+SUMMED_NAMES = {
+    "person": INDIVIDUAL_CONTRIBUTIONS,
+    "candidate": CANDIDATES_OWN_MONEY,
+    "unclear": DONOR_TYPE_NOT_CLEAR,
+}
 SUMMED_TYPES = set(SUMMED_NAMES)
 
 
@@ -246,7 +258,8 @@ def lump_individual_contributions(contributions):
 
     People's gifts on the same filing, from the same city, state and ZIP, are
     added into one "Individual contributions" row dated with the latest gift.
-    The candidate's own gifts get their own "Candidate's own money" row.
+    The candidate's own gifts get their own "Candidate's own money" row, and
+    donors with a missing or unknown type get a "Donor type not clear" row.
     Employer and occupation are dropped, since they can point to one person.
     Groups (businesses, committees, parties, unions) stay named, row by row.
     """

@@ -12,8 +12,8 @@ Each city gets its own file, `data/contributions/<city>.csv`, next to a small
 | `committee_type` | `candidate`, `measure`, `general`, `primarily-formed`, or blank | `candidate` |
 | `source_form` | `460-A` (regular report, Schedule A), `460-C` (gifts of goods or services, Schedule C) or `497` (late, 24-hour report) | `460-A` |
 | `filing_id` | The filing's ID in the city's system (Solana Beach: its filing date) | `300072408` |
-| `contributor_name` | The group's name as filed; people are always `Individual contributions` | `Builders PAC` |
-| `contributor_type` | `person`, `candidate` (the candidate's own money), `committee`, `party`, `small-contributor-committee`, `other` | `person` |
+| `contributor_name` | The group's name as filed; people are always `Individual contributions`, and donors of unclear type are never named | `Builders PAC` |
+| `contributor_type` | `person`, `candidate` (the candidate's own money), `committee`, `party`, `small-contributor-committee`, `other`, or `unclear` (blank or unknown on the filing) | `person` |
 | `contributor_city` | City as filed | `San Diego` |
 | `contributor_state` | Two-letter state | `CA` |
 | `contributor_zip` | First 5 digits only | `92129` |
@@ -44,6 +44,11 @@ donor columns stay blank.
   name (and who has no "Jr", "IV" etc. that the committee name lacks) is
   typed `candidate` and summed into a `Candidate's own money` row the same
   way. Loans (Schedule B) are not contributions and are not included.
+
+- **A donor of unclear type is never named.** If a San Diego filing's donor
+  code is blank or not one the state uses, the donor could be a person, so the
+  gift is typed `unclear` and summed into a `Donor type not clear (name
+  withheld)` row the same way.
 
 - **No street addresses, ever.** California requires cities to redact street
   names and building numbers before posting filings online (Gov. Code 84616),

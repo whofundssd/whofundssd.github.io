@@ -2,7 +2,7 @@
 
 Form 496 (independent expenditures) and Form 497 "contributions made" report
 money going OUT, so they don't fit the contributions files, which hold money
-coming IN. They live in data/independent-expenditures.csv (typed in by hand)
+coming IN. They live in data/independent-expenditures.csv (entered from PDFs)
 and data/independent-expenditures-san-diego.csv (written every day by
 fetch/san_diego.py), one row per payment, and appear on the website as "Spending by outside groups".
 
