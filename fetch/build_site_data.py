@@ -96,10 +96,26 @@ def top_entries(totals_by_name, how_many):
     return [{"name": name, "amount": round(amount, 2)} for name, amount in largest[:how_many]]
 
 
+def newest_name_first(names_by_filing):
+    """A committee's names, newest filing first, leaving out ones that differ only in case or punctuation.
+
+    A committee can rename itself, even from supporting one candidate to
+    opposing another, so the card shows the newest name and lists the older ones.
+    """
+    names, seen = [], set()
+    for _filing_id, name in sorted(names_by_filing, reverse=True):
+        simplified = "".join(letter for letter in name.lower() if letter.isalnum())
+        if simplified not in seen:
+            seen.add(simplified)
+            names.append(name)
+    return names
+
+
 def summarize_committees(rows):
     """One summary per committee: totals, top donors, origins."""
     committees = {}
     donor_totals = defaultdict(lambda: defaultdict(float))
+    names_used = defaultdict(set)  # (filing ID, committee name) pairs
 
     for row in rows:
         key = contribution_format.committee_key(row)
@@ -123,7 +139,8 @@ def summarize_committees(rows):
             }
         summary = committees[key]
 
-        # Remember each filing's link once
+        # Remember every name the committee filed under, and each filing's link once
+        names_used[key].add((row.get("filing_id", ""), row["committee_name"]))
         if row["filing_url"] and row["filing_url"] not in summary["filing_urls"]:
             summary["filing_urls"].append(row["filing_url"])
 
@@ -147,6 +164,7 @@ def summarize_committees(rows):
         summary["in_kind"] = {group: round(dollars, 2) for group, dollars in summary["in_kind"].items() if dollars}
         summary["top_donors"] = top_entries(donor_totals[key], TOP_LIST_LENGTH)
         summary["filing_urls"].sort()
+        summary["committee_name"], *summary["other_names"] = newest_name_first(names_used[key])
 
     return sorted(committees.values(), key=lambda c: (c["city"], -c["total"]))
 

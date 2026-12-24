@@ -49,8 +49,15 @@ donor columns stay blank.
   names and building numbers before posting filings online (Gov. Code 84616),
   and this project follows the same rule.
 - **No double counting.** A 497 late contribution is repeated on the next
-  Form 460, so a 497 row is kept only when it is dated after the committee's
-  latest Form 460 report.
+  Form 460, so a 497 row is kept only when none of the committee's Form 460
+  reports covers its date. (San Diego checks each report's period, so late
+  gifts still count when the City's export is missing a Form 460.)
+- **One committee, one ID.** San Diego committees file their first reports with
+  a blank or "Pending" ID. Those reports get the real ID filed later under the
+  same name; `KNOWN_COMMITTEE_IDS` in `fetch/san_diego.py` covers names that
+  were reworded.
+- **Memo lines are left out.** A Schedule C memo entry only explains another
+  entry, and the form doesn't add it to its own total.
 - **Amendments replace originals.** Only the newest version of an amended
   filing is kept.
 - **Group names are shown as filed.** Different spellings of one group are
