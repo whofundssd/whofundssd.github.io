@@ -188,6 +188,7 @@
   <section id="about" class="about-site" aria-label="About this site">
     <h2>About this site</h2>
     <p><strong>Where do the numbers come from?</strong> Public campaign filings and nothing else: mostly California's Form 460, plus late-contribution and independent-expenditure reports. San Diego's numbers come from the City Clerk's e-filing system and update on their own every morning. Solana Beach's come from the city's records export, which I save by hand. Del Mar and Encinitas only post scanned PDFs, so I type those in myself, usually after each filing deadline. That means the newest filings might not be here yet. The date under the city buttons tells you how current each city is, and if anything here disagrees with the original filing, the filing wins.</p>
+    <p><strong>What's in a total?</strong> Every gift a committee listed one by one, both money and donated goods or services. Loans aren't included, and neither are gifts under $100 that a committee reported only as a lump sum, so its own reported total can be a bit higher. Spending by outside groups, like mailers and ads, is only tracked here for Encinitas so far.</p>
     <p><strong>Is this site on anyone's side?</strong> No. It's a personal, non-commercial project with no ties to any candidate, campaign, party, committee or government office. It doesn't take a position on any race or measure. It just shows what the filings say.</p>
     <p><strong>Why aren't individual donors named?</strong> I add up gifts from individual people on purpose, to protect their privacy. Street addresses never show up here either (cities have to remove them before posting filings online, under California Government Code section 84616). Businesses, committees, unions and other groups are named the way they filed, but I leave off a person's name when it's written next to a business. Every card links back to the original filings, so you can check my numbers yourself. For Solana Beach, that link goes to the city's search page, where you can look up the committee.</p>
     <p><strong>Who's behind this?</strong> Just me, one volunteer, working on it unpaid in my spare time. Spot a mistake or a missing filing? Email <a href="mailto:northcountymoney@gmail.com?subject=Correction">northcountymoney@gmail.com</a> and I'll fix it.</p>
@@ -404,6 +405,9 @@
   function committeeCard(committee) {
     const card = make("article", { class: "committee" });
     card.append(make("h2", { text: committee.committee_name }));
+    if ((committee.other_names || []).length) {
+      card.append(make("p", { class: "facts", text: `Also filed as: ${committee.other_names.join("; ")}` }));
+    }
 
     // Ballot-measure committees: say what the measure was
     for (const measure of committee.measures || []) card.append(measureNote(measure));
@@ -470,10 +474,10 @@
     for (const target of targets) outsideSpending.append(spendingCard(target));
   }
 
-  // A committee's name plus its measures ("measure d", summary), so searching "Measure D" finds both sides
+  // A committee's names plus its measures ("measure d", summary), so searching "Measure D" finds both sides
   function searchableText(committee) {
     const measureWords = (committee.measures || []).map(m => `measure ${m.letter} ${m.summary}`);
-    return [committee.committee_name, ...measureWords].join(" ").toLowerCase();
+    return [committee.committee_name, ...(committee.other_names || []), ...measureWords].join(" ").toLowerCase();
   }
 
   // Newest first: by the latest contribution's date (undated last), then by money raised.

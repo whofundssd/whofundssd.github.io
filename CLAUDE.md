@@ -18,11 +18,16 @@ reference. Personal, non-commercial side project.
   `data/solana-beach-exports/*.xls` (gitignored; needs `xlrd`) and writes
   `data/contributions/solana-beach.csv`. The export has no donor location,
   employer or committee ID.
+- San Diego counts Schedule A, Schedule C (in-kind, without memo lines) and
+  497s that no Form 460 covers. Reports filed before a committee had a state
+  ID are joined to its real ID by name (`fill_in_missing_committee_ids()`).
 - `fetch/build_site_data.py` shrinks all city CSVs into `site-data.json`, which
   `index.html` (the whole site, one file) reads.
 - `fetch/check_new_filings.py` lists Del Mar and Encinitas PDF filings in
   `data/filings-seen.csv`; `fetch/check_contribution_files.py` checks every
   contribution CSV, including hand-entered ones. See `ENTERING-FILINGS.md`.
+  When a city's site refuses the check, the "Filings to enter" issue says so;
+  never work around the block, look by hand.
 - `data/measures.csv` holds each measure's official title, a plain neutral
   summary, the result and an official source link (City Clerk or Registrar);
   `data/committee-measures.csv` links committees to measures they support or

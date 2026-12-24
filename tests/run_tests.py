@@ -35,7 +35,7 @@ def regular_row(**changes):
     row = {
         "Filer_ID": "1460125", "Filer_NamL": "Pat Lee for Council 2026",
         "e_filing_id": "300072408", "orig_e_filing_id": "300072408",
-        "Cmtte_Type": "C", "Thru_Date": "20261017",
+        "Cmtte_Type": "C", "From_Date": "20260920", "Thru_Date": "20261017",
         "Entity_Cd": "IND", "Ctrib_NamF": "Amit", "Ctrib_NamL": "Agarwal",
         "Ctrib_City": "San Diego", "Ctrib_ST": "CA", "Ctrib_ZIP4": "92129-1234",
         "Ctrib_Emp": "SmallBoard.com", "Ctrib_Occ": "CEO",
@@ -60,8 +60,8 @@ def late_row(**changes):
     return row
 
 
-def one_year(regular=(), late=(), summary=()):
-    return {"regular": list(regular), "late": list(late), "summary": list(summary)}
+def one_year(regular=(), late=(), summary=(), in_kind=()):
+    return {"regular": list(regular), "in_kind": list(in_kind), "late": list(late), "summary": list(summary)}
 
 
 # ===== Shared format helpers =====
@@ -193,7 +193,7 @@ check("a 497 already covered by a 460 is dropped", len(result), 1)
 
 # A 460 with no Schedule A rows still covers the 497 (found on the summary sheet)
 summary = {"Filer_ID": "1460125", "e_filing_id": "9", "orig_e_filing_id": "9",
-           "Thru_Date": "20261031", "Cmtte_Type": "C"}
+           "From_Date": "20261018", "Thru_Date": "20261031", "Cmtte_Type": "C"}
 result = san_diego.build_contributions([one_year(late=[late_row()], summary=[summary])])
 check("the summary sheet's end date also covers a 497", len(result), 0)
 
@@ -613,6 +613,44 @@ refiled = [
 ]
 check("same transaction number on two Pending committees is not a duplicate",
       len(san_diego.drop_refiled_duplicates(refiled)), 2)
+
+# ===== San Diego: reports filed before a committee had its state ID =====
+
+# The same gift on a "Pending" 497 and on the real ID's 460 is counted once
+pending_late = late_row(Filer_ID="Pending", Filer_NamL="PAT LEE for Council, 2026", Ctrib_Date="20261012")
+result = san_diego.build_contributions([one_year(regular=[regular_row()], late=[pending_late])])
+check("a Pending 497 joins its real committee and isn't counted twice", len(result), 1)
+
+# A name filed under two real IDs is ambiguous, so nothing is guessed
+two_ids = [regular_row(Filer_ID="1"), regular_row(Filer_ID="2"), regular_row(Filer_ID=None)]
+san_diego.fill_in_missing_committee_ids([one_year(regular=two_ids)])
+check("an ambiguous name keeps its blank ID", two_ids[2]["Filer_ID"], None)
+
+# A 497 dated in a stretch with no Form 460 is kept, even when a later 460 exists
+later_report = regular_row(From_Date="20261101", Thru_Date="20261231", e_filing_id="300072900", orig_e_filing_id="300072900")
+result = san_diego.build_contributions([one_year(regular=[regular_row(), later_report], late=[late_row()])])
+check("a 497 in a gap between 460s is kept", [c["source_form"] for c in result].count("497"), 1)
+
+# ===== San Diego: donated goods and services (Schedule C) =====
+
+gift_of_food = regular_row(Entity_Cd="OTH", Ctrib_NamF=None, Ctrib_NamL="Corner Cafe", Ctrib_Emp=None, Ctrib_Occ=None,
+                           Amount="75.00", Memo_Code=False)
+memo_line = dict(gift_of_food, Ctrib_NamL="Corner Cafe Supplier", Memo_Code=True)
+result = san_diego.build_contributions([one_year(in_kind=[gift_of_food, memo_line])])
+check("Schedule C gifts count as 460-C and memo lines don't",
+      [(c["contributor_name"], c["source_form"], c["amount"]) for c in result], [("Corner Cafe", "460-C", 75.0)])
+
+# ===== Website summary: renamed committees =====
+
+check("the newest name comes first and look-alikes are dropped",
+      build_site_data.newest_name_first({("1", "For Lee 2024"), ("2", "FOR LEE, 2024"), ("3", "Against Kim 2026")}),
+      ["Against Kim 2026", "FOR LEE, 2024"])
+
+# ===== New filings check: a blocked city is reported, not hidden =====
+
+check("a city that couldn't be checked is named",
+      "Encinitas: https://" in check_new_filings.note_about_unchecked_cities(["Encinitas"]), True)
+check("no note when every city was checked", check_new_filings.note_about_unchecked_cities([]), "")
 
 # ===== Report =====
 

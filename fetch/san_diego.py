@@ -4,7 +4,8 @@ eFile-SD (the City Clerk's filing system) publishes one Excel file per year
 in the state's standard "CAL" layout, refreshed hourly. This script:
 
   1. asks eFile-SD for each year's file link and downloads it,
-  2. keeps the contributions (Form 460 Schedule A and Form 497 late reports),
+  2. keeps the contributions (Form 460 Schedule A for money, Schedule C for
+     donated goods and services, and Form 497 late reports),
   3. drops 497 rows that were later repeated on a 460 (to avoid counting twice),
   4. writes them in the shared format to data/contributions/san-diego.csv,
      plus a short san-diego.about.json saying where and when they came from.
@@ -16,6 +17,7 @@ Needs:        pip install openpyxl   (only for reading the Excel files)
 import csv
 import datetime
 import json
+import re
 import sys
 import tempfile
 import urllib.request
@@ -65,10 +67,21 @@ REPORTED_TOTALS_FIELDS = ["city", "committee_id", "committee_name", "filing_id",
 
 # Sheet names inside each yearly Excel file
 REGULAR_CONTRIBUTIONS_SHEET = "F460-A-Contribs"
+IN_KIND_CONTRIBUTIONS_SHEET = "F460-C-Contribs"  # donated goods and services
 LATE_CONTRIBUTIONS_SHEET = "S497"
 REPORT_SUMMARY_SHEET = "F460-Summary"
 SUMMARY_MONETARY_CONTRIBUTIONS_LINE = "1"  # Form 460 summary page, line 1, column A (this report's period)
 LATE_CONTRIBUTION_RECEIVED = "F497P1"  # P2 rows are contributions *made*, not received
+
+# Committees whose first reports had no state ID yet, under a name worded slightly
+# differently from the one they registered. Checked by hand: the same gifts (donor,
+# date and amount) appear on the Form 460 filed under the ID given here.
+KNOWN_COMMITTEE_IDS = {
+    "Estamos con Gerardo Ramirez for San Diego City Council District 8 "
+    "sponsored by the Western States Regional Council of Carpenters": "1496252",
+    "Working Families in support of Crosby City Council 2026, sponsored by "
+    "Laborers' International Union of North America Local 89": "1496581",
+}
 
 
 # ===== Downloading =====
@@ -103,7 +116,7 @@ def read_sheet(workbook, sheet_name):
 
 
 def download_year(year, download_folder):
-    """Download one year's file and return its three sheets we use."""
+    """Download one year's file and return the sheets we use."""
     import openpyxl  # imported here so the tests can run without it installed
 
     link = find_export_link(year)
@@ -112,6 +125,7 @@ def download_year(year, download_folder):
     workbook = openpyxl.load_workbook(file_path, read_only=True)
     return {
         "regular": read_sheet(workbook, REGULAR_CONTRIBUTIONS_SHEET),
+        "in_kind": read_sheet(workbook, IN_KIND_CONTRIBUTIONS_SHEET),
         "late": read_sheet(workbook, LATE_CONTRIBUTIONS_SHEET),
         "summary": read_sheet(workbook, REPORT_SUMMARY_SHEET),
     }
@@ -137,6 +151,38 @@ def keep_latest_amendments(rows):
         if int(row.get("e_filing_id") or 0)
         == newest_version[str(row.get("orig_e_filing_id") or row.get("e_filing_id"))]
     ]
+
+
+def simplified_name(name):
+    """A committee name with only its letters and digits, so case and punctuation don't matter."""
+    return re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+
+
+def fill_in_missing_committee_ids(years_of_sheets):
+    """Give reports filed without a state ID the ID the same committee got later.
+
+    A new committee files its first reports with a blank or "Pending" ID, then
+    switches to its real one. Without this, it looks like two committees and
+    the same gift is counted on both. A name is matched only when exactly one
+    real ID was ever filed under it (or it is in KNOWN_COMMITTEE_IDS).
+    """
+    all_rows = [row for sheets in years_of_sheets for sheet in sheets.values() for row in sheet]
+
+    # Which real IDs were filed under each name
+    ids_by_name = {simplified_name(name): {known_id} for name, known_id in KNOWN_COMMITTEE_IDS.items()}
+    for row in all_rows:
+        filer_id = str(row.get("Filer_ID") or "")
+        if filer_id.isdigit():
+            ids_by_name.setdefault(simplified_name(row.get("Filer_NamL")), set()).add(filer_id)
+
+    # Fill in the reports that had none
+    for row in all_rows:
+        if str(row.get("Filer_ID") or "").isdigit():
+            continue
+        matching_ids = ids_by_name.get(simplified_name(row.get("Filer_NamL")), set())
+        if len(matching_ids) == 1:
+            row["Filer_ID"] = next(iter(matching_ids))
+    return years_of_sheets
 
 
 def filer_key(row):
@@ -172,15 +218,24 @@ def drop_refiled_duplicates(rows):
     return list(newest_copy.values()) + rows_without_id
 
 
-def latest_report_end_dates(summary_rows, regular_rows):
-    """For each committee, the last day covered by any of its Form 460 reports."""
-    latest_end = {}
-    for row in summary_rows + regular_rows:
-        committee_key = filer_key(row)
-        report_end = date_from_state_format(row.get("Thru_Date"))
-        if committee_key and report_end > latest_end.get(committee_key, ""):
-            latest_end[committee_key] = report_end
-    return latest_end
+def report_periods(rows):
+    """For each committee, the (first day, last day) of every Form 460 report we have."""
+    periods = {}
+    for row in rows:
+        first_day = date_from_state_format(row.get("From_Date"))
+        last_day = date_from_state_format(row.get("Thru_Date"))
+        if first_day and last_day:
+            periods.setdefault(filer_key(row), set()).add((first_day, last_day))
+    return periods
+
+
+def is_covered_by_a_report(contribution_date, committee_periods):
+    """True when one of the committee's Form 460s covers this day, so the gift is already on it.
+
+    Checking each period, not just the latest one, keeps late gifts from a
+    stretch whose Form 460 is missing from the City's export.
+    """
+    return any(first_day <= contribution_date <= last_day for first_day, last_day in committee_periods)
 
 
 def committee_types_by_id(rows):
@@ -191,6 +246,11 @@ def committee_types_by_id(rows):
         if committee_type:
             types[filer_key(row)] = committee_type
     return types
+
+
+def is_memo_line(row):
+    """True for a memo entry (the export writes True, "TRUE" or "X" in Memo_Code)."""
+    return str(row.get("Memo_Code") or "").strip().upper() in {"TRUE", "X"}
 
 
 # ===== Each filing's own reported total =====
@@ -232,15 +292,15 @@ def write_reported_totals(reported_totals, csv_path):
 
 # ===== Converting to the shared format =====
 
-def convert_regular_contribution(row):
-    """One Form 460 Schedule A row becomes one shared-format contribution."""
+def convert_regular_contribution(row, source_form="460-A"):
+    """One Form 460 Schedule A (or, for donated goods and services, C) row becomes one contribution."""
     committee_id = str(row.get("Filer_ID") or "")
     return {
         "city": CITY_NAME,
         "committee_id": committee_id,
         "committee_name": clean_text(row.get("Filer_NamL")),
         "committee_type": committee_type_from_code(row.get("Cmtte_Type")),
-        "source_form": "460-A",
+        "source_form": source_form,
         "filing_id": str(row.get("e_filing_id") or ""),
         "contributor_name": person_or_group_name(row.get("Ctrib_NamF"), row.get("Ctrib_NamL")),
         "contributor_type": contributor_type_from_code(row.get("Entity_Cd")),
@@ -282,36 +342,46 @@ def build_contributions(years_of_sheets):
     """Turn every downloaded year's sheets into one clean list of contributions.
 
     A 497 late contribution is repeated on the committee's next Form 460, so
-    a 497 row is kept only if it is dated after the committee's latest 460.
+    a 497 row is kept only if none of the committee's 460s covers its date.
     """
+    # Join up committees that filed their first reports before getting a state ID
+    years_of_sheets = fill_in_missing_committee_ids(years_of_sheets)
+
     # Pool every year's rows together
-    regular_rows, late_rows, summary_rows = [], [], []
+    regular_rows, in_kind_rows, late_rows, summary_rows = [], [], [], []
     for sheets in years_of_sheets:
         regular_rows += sheets["regular"]
+        in_kind_rows += sheets["in_kind"]
         late_rows += sheets["late"]
         summary_rows += sheets["summary"]
 
     # Drop superseded versions of amended filings
     regular_rows = keep_latest_amendments(regular_rows)
+    in_kind_rows = keep_latest_amendments(in_kind_rows)
     late_rows = keep_latest_amendments(late_rows)
     summary_rows = keep_latest_amendments(summary_rows)
 
     # Drop transactions reported twice on overlapping filings
     regular_rows = drop_refiled_duplicates(regular_rows)
+    in_kind_rows = drop_refiled_duplicates(in_kind_rows)
     late_rows = drop_refiled_duplicates(late_rows)
 
-    # Regular reports: every Schedule A row counts
+    # Memo lines on Schedule C only explain another entry; the form leaves them out of its total
+    in_kind_rows = [row for row in in_kind_rows if not is_memo_line(row)]
+
+    # Regular reports: every Schedule A row (money) and Schedule C row (goods and services) counts
     contributions = [convert_regular_contribution(row) for row in regular_rows]
+    contributions += [convert_regular_contribution(row, source_form="460-C") for row in in_kind_rows]
 
     # Late reports: only "received" rows not yet covered by a 460
-    latest_end = latest_report_end_dates(summary_rows, regular_rows)
+    periods = report_periods(summary_rows + regular_rows)
     committee_types = committee_types_by_id(summary_rows + regular_rows)
     for row in late_rows:
         if row.get("Form_Type") != LATE_CONTRIBUTION_RECEIVED:
             continue
         committee_key = filer_key(row)
         contribution_date = date_from_state_format(row.get("Ctrib_Date"))
-        if contribution_date <= latest_end.get(committee_key, ""):
+        if is_covered_by_a_report(contribution_date, periods.get(committee_key, ())):
             continue  # already counted on a Form 460
         contributions.append(convert_late_contribution(row, committee_types.get(committee_key, "")))
 
@@ -337,6 +407,7 @@ def main():
         for year in years:
             print(f"Downloading San Diego {year}...")
             years_of_sheets.append(download_year(year, download_folder))
+    years_of_sheets = fill_in_missing_committee_ids(years_of_sheets)  # also used by the reported totals below
 
     contributions = build_contributions(years_of_sheets)
     about = {

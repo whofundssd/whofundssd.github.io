@@ -31,6 +31,12 @@ ENCINITAS_ACTIVE_FOLDER = 843799  # "Current City Council / Active Committees"
 ENCINITAS_DOCUMENT_PAGE = "https://portal.laserfiche.com/Portal/DocView.aspx?id={entry_id}&repo=r-d8c5c08d"
 LASERFICHE_FOLDER, LASERFICHE_DOCUMENT = 0, -2  # entry "type" codes in the listing
 
+# Where a person can look when the daily check can't read a city's site
+CITY_FILING_PAGES = {
+    "Del Mar": DEL_MAR_PAGE,
+    "Encinitas": "https://portal.laserfiche.com/Portal/Browse.aspx?id=843799&repo=r-d8c5c08d",
+}
+
 # Forms that list contributions; 410s, 501s and 700s do not
 CONTRIBUTION_FORM_PATTERN = re.compile(r"\b(460|496|497)\b")
 
@@ -162,6 +168,15 @@ def merge_new_filings(seen_filings, found_filings):
     return seen_filings + new_filings
 
 
+def note_about_unchecked_cities(unchecked_cities):
+    """Say which cities' sites couldn't be read, so silence is never mistaken for "nothing new"."""
+    if not unchecked_cities:
+        return ""
+    lines = ["The daily check couldn't read these cities' filing pages, so new filings there won't be listed. Look by hand:", ""]
+    lines += [f"- {city}: {CITY_FILING_PAGES[city]}" for city in unchecked_cities]
+    return "\n".join(lines) + "\n"
+
+
 def checklist_of_filings_to_enter(all_filings):
     """A Markdown checklist of filings whose numbers are not entered yet."""
     waiting = [filing for filing in all_filings if filing["entered"].strip().lower() != "yes"]
@@ -177,9 +192,14 @@ def checklist_of_filings_to_enter(all_filings):
 # ===== Running it =====
 
 def main():
-    found = find_del_mar_filings()
-    time.sleep(POLITE_PAUSE_SECONDS)
-    found += find_encinitas_filings()
+    # Check each city on its own, so one blocked site doesn't hide the other's new filings
+    found, unchecked_cities = [], []
+    for city, find_filings in (("Del Mar", find_del_mar_filings), ("Encinitas", find_encinitas_filings)):
+        try:
+            found += find_filings()
+        except Exception as error:  # a blocked, changed or unreachable site
+            unchecked_cities.append(city)
+            print(f"::warning::Could not check {city} for new filings ({error})")  # shows on the Action's page
 
     all_filings = merge_new_filings(read_seen_filings(SEEN_FILINGS_CSV), found)
     with SEEN_FILINGS_CSV.open("w", newline="", encoding="utf-8") as csv_file:
@@ -187,7 +207,8 @@ def main():
         writer.writeheader()
         writer.writerows(all_filings)
 
-    TO_ENTER_CHECKLIST.write_text(checklist_of_filings_to_enter(all_filings), encoding="utf-8")
+    sections = [note_about_unchecked_cities(unchecked_cities), checklist_of_filings_to_enter(all_filings)]
+    TO_ENTER_CHECKLIST.write_text("\n".join(section for section in sections if section), encoding="utf-8")
     print(f"Found {len(found)} contribution filings; {len(all_filings)} known in total")
 
 
